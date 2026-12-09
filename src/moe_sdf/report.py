@@ -374,6 +374,9 @@ def summarize(root: Path, output: Path):
     folder.mkdir(parents=True, exist_ok=True)
     for name in ["reduced", "smoke", "timed", "development", "main"]:
         runs = read(root, name).get("runs", [])
+        if name == "main":
+            # Combine the two matched cohorts without pooling their statistics.
+            runs = read(root, "reduced").get("runs", []) + runs
         if not runs:
             continue
         table = summary(runs)
@@ -409,6 +412,7 @@ def export_tables(root, output):
     ]
     for label, name in [
         ("Thingi10K, fixed steps", "reduced"),
+        ("ShapeNet, fixed steps", "main"),
         ("Thingi10K, nominal two seconds", "timed"),
         ("Analytic controls", "smoke"),
     ]:
@@ -462,11 +466,10 @@ def export_tables(root, output):
             max_total_gpu_hours=None,
             pilot_shape="37322",
             seconds_per_step_including_validation=seconds,
-            estimate_serial_cpu_hours_thingi10k=sum(seconds.values())
-            * 20000
-            * 30
-            / 3600,
-            assumptions="Linear extrapolation of eight measured CPU steps with one validation per run. Heavy validation and concurrent workers inflate this estimate. Excludes final mesh extraction. No GPU conversion.",
+            fixed_steps=read(root, "reduced").get("config", {}).get("steps"),
+            cohorts={"thingi10k": "reduced", "shapenet": "main"},
+            blocked_datasets=read(root, "main").get("blocked", []),
+            assumptions="The cost probe used eight steps with one validation under concurrent load. The course comparison uses equal fixed-step budgets.",
             status={
                 name: dict(
                     total=len(rows),
@@ -485,6 +488,6 @@ def export_tables(root, output):
                 ]
                 if (rows := read(root, name).get("runs"))
             },
-            shapenet="Blocked pending authorized ShapeNetCore v2 files. Planned 5 development and 10 main shapes.",
+            shapenet="See main.json for admitted shapes and access status.",
         )
         save_json(root / "run_plan.json", plan)
