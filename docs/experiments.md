@@ -1,0 +1,24 @@
+# Experiment ledger
+
+The configuration loader reads configs/default.yaml, then any parent experiment and the selected overrides. Each job fits one shape. Candidate points, query splits, labels, sampled supervision indices and Eikonal queries are shared by seed. Adam uses cosine decay and learning rate 0.001. The objective is mean absolute distance error plus 0.1 times mean squared deviation of spatial gradient norm from one. Two zero-weight options add surface and oriented normal supervision. Each validation saves optimizer, scheduler, local generator, CPU RNG, weights and curve for resumption. Nonfinite gradients stop a job with a failure log.
+
+| ID | Field | Gate | Anchors |
+|---|---|---|---|
+| B0 | Coordinate MLP | None | None |
+| BM | Width adjusted to D0 parameter count | None | None |
+| B1 | Conditional softmax | None | Random |
+| D0 / DF | Conditional softmax | Learned / fixed | Random |
+| P0 / P1 | Conditional softmax | Learned | FPS / weighted FPS |
+| S0 / S1 | Separable softmax | None / learned | FPS |
+| L0 / L1 | Separable IID kernel | None / learned | FPS |
+
+Development compared P0 and P1 on five shapes with seed 0 using the best validation MAE per shape. The lower mean fixed FPS for S and L before main evaluation. The reduced experiment uses K=32, d=D=32, R=128, width 32 for experts and four layers of width 64 for B0. It uses 300 steps with 128 labels and 32 extra Eikonal points per step, validation every 100 steps, a 32 cubed grid and 5,000 samples per surface. Models share the same budget. Timed runs use seed 0, a two-second target and a 20,000-step safety cap. Elapsed time includes validation and interim checkpoint work. The final validation can overrun the target. Timed runs use the longer cosine horizon.
+
+The ablation protocol fixes two development shapes, varies one factor at a time and preserves the base runs. The cost probe uses the default architecture, batch and K with eight steps and one validation on 37322. The planned full matrix uses 20,000 steps, 4,096 labels, 512 Eikonal points, validation every 500 steps, K=128, a 256 cubed grid and 100,000 samples per surface. The full protocol is pending. The five-category ShapeNet cohort is blocked before selection.
+
+Run status and configuration live in the JSON files in results. Local run directories hold resolved settings, environment and source fingerprint in run.json, curve.json, best.pt, last.pt, mesh.ply and, for linear models, inference.pt. A matching completed job is skipped. Interrupted fits restart at the last validation. Use distinct experiment filenames for changed protocols. For parallel CPU runs assign disjoint shape shards with --parts N --shard I for I from 0 to N-1. Run the same matrix once without shard options afterward to collect rows. The recorded reduced run used six workers and timed runs used two. Each worker used one PyTorch CPU thread. Concurrent load affects elapsed times.
+
+Use cpu_benchmark for batches of 1 and 1,024 with four warmups and 15 repetitions. The separate large_batch run used one warmup and three repetitions at 65,536 points for four K values. Both use frozen FP32 networks with the default widths on random spherical anchors. Timers synchronize device work. Scalar measurements disable autograd. Gradient measurements differentiate query chunks. Reported CPU memory is sampled process RSS during an additional warmed call. Native allocators retain memory across experiments. A zero delta is possible and brief peaks may be missed. The sampler's traced-memory measure has a different scope. The principal evidence for K independence is the structure of the exported field.
+
+The first 180-step smoke trial missed the median control on the box. Its records are retained as smoke_initial.json and its original local folder was renamed runs/smoke_initial. The final synthetic run uses 540 steps. The research protocols were unaffected.
+
