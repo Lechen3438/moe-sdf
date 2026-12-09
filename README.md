@@ -2,7 +2,7 @@
 
 A reproducible PyTorch study for Data Mining, Problem 2. The task is to compress a known surface into a signed field. Each object gets its own model. The repository contains running code, measurements and a [research report](reports/final_report.md).
 
-**Study status.** The reduced Thingi10K comparison covers ten held-out evaluation objects, ten configurations and three seeds. There are 80 additional timed fits and 44 development ablations. The standard 20,000-step matrix remains pending. ShapeNetCore v2 requires approved data access. [Run ledger](results/run_plan.json) · [Measured tables](reports/tables.md) · [Limitations](docs/limitations.md)
+**Study status.** The reduced Thingi10K comparison covers ten held-out evaluation objects, ten configurations and three seeds. There are 80 additional timed fits and 44 development ablations. The course comparison uses a shared 300-step budget selected for this study. The remaining ShapeNet evaluation requires authorized data access. [Run ledger](results/run_plan.json) · [Measured tables](reports/tables.md) · [Limitations](docs/limitations.md)
 
 ![Quality and cost across fields](reports/figures/tradeoffs.png)
 
@@ -55,7 +55,7 @@ moe-sdf summarize --results-root results --output reports
 
 The summarizer regenerates CSV and Markdown tables, routing and cost plots, and field examples when local checkpoints are available. The research discussion records the published run. Aggregate JSON is collected from per-run metrics. Use a fresh clone for an independent rerun. Repeated matrix calls skip completed local configurations and resume partial runs. See the [experiment ledger](docs/experiments.md) for timing, sharding and model IDs.
 
-## Standard protocol and individual operations
+## ShapeNet replication and individual operations
 
 ```bash
 moe-sdf run-matrix --config configs/experiments/main.yaml --dry-run
@@ -66,7 +66,7 @@ moe-sdf evaluate --checkpoint runs/reduced/thingi10k-37620-L1-0/best.pt --split 
 moe-sdf export-mesh --checkpoint runs/reduced/thingi10k-37620-L1-0/best.pt --resolution 256 --output field.ply
 ```
 
-Use cpu on machines without CUDA. The plan lists blocked datasets and expands available shape IDs. The full matrix is expensive. The measured [cost probe](results/cost.json) uses eight standard-size steps and should be repeated on the target hardware. A standalone train invocation accepts --resume. The complete training state is in last.pt. Linear models also produce inference.pt, a frozen query module with fixed-size state.
+Use cpu on machines without CUDA. The main configuration runs the ShapeNet counterpart of the completed Thingi10K study. It inherits the same optimizer budget, seeds and model sizes from reduced.yaml. The course names both datasets and leaves the training duration to the project team. The [cost probe](results/cost.json) records eight steps at a larger batch size. A standalone train invocation accepts --resume. The complete training state is in last.pt. Linear models also produce inference.pt, a frozen query module with fixed-size state.
 
 ## Code and collaboration
 
