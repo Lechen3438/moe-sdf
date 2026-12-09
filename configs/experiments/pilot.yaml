@@ -1,0 +1,6 @@
+role: dev
+steps: 500
+validate: 100
+seeds: [0]
+resolution: 128
+sampler: fps

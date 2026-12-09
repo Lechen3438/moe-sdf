@@ -1,0 +1,10 @@
+extends: development
+shapes: ["37322", "34785"]
+sampler: fps
+models: [B1, D0, DF, P0, P1, S1, L1]
+sweep:
+  P0: {k: [32, 64, 128, 256, 512]}
+  P1: {alpha: [0, 0.5, 1, 2]}
+  DF: {ell: [0.1, 0.2, 0.4]}
+  D0: {tangent: [false]}
+  L1: {rank: [32, 64, 128, 256], basis: [16, 32, 64]}

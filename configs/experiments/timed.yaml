@@ -1,0 +1,6 @@
+extends: reduced
+seeds: [0]
+steps: 20000
+seconds: 2
+validate: 100
+models: [B0, BM, B1, D0, P0, P1, S1, L1]

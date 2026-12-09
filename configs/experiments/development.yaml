@@ -1,0 +1,15 @@
+datasets: [thingi10k]
+role: dev
+models: [P0, P1]
+seeds: [0]
+steps: 300
+batch: 128
+eik_points: 32
+validate: 100
+k: 32
+width: 32
+regular_width: 64
+regular_depth: 4
+resolution: 32
+surface_points: 5000
+chunk: 1024

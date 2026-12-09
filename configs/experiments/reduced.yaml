@@ -1,0 +1,5 @@
+extends: development
+role: main
+sampler: fps
+seeds: [0, 1, 2]
+models: [B0, B1, D0, P0, P1, S1, L1, S0, L0, BM]

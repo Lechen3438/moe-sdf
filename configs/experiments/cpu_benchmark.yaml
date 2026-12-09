@@ -1,0 +1,4 @@
+warmup: 4
+repeats: 15
+batches: [1, 1024]
+chunk: 1024

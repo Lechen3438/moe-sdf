@@ -1,0 +1,19 @@
+role: dev
+datasets: [synthetic]
+data: {pool: 1200, queries: 5000, audit: 500, volume: 1024, data_seed: 42}
+steps: 540
+batch: 96
+validate: 90
+eik_points: 16
+seeds: [0]
+k: 12
+rank: 32
+basis: 16
+width: 24
+query: 12
+regular_width: 48
+regular_depth: 3
+resolution: 24
+surface_points: 1500
+sampler: fps
+models: [B0, B1, D0, P0, P1, S0, S1, L0, L1]

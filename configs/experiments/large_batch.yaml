@@ -1,0 +1,5 @@
+warmup: 1
+repeats: 3
+batches: [65536]
+counts: [32, 128, 512, 2048]
+chunk: 1024
