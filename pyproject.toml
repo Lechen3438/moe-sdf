@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moe-sdf"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.5","numpy>=1.26","scipy","trimesh>=4","scikit-image","pyyaml","matplotlib","psutil"]
+
+[project.optional-dependencies]
+dev = ["pytest","libigl>=2.6","ruff"]
+
+[project.scripts]
+moe-sdf = "moe_sdf.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
