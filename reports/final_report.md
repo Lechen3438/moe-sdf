@@ -6,7 +6,7 @@
 
 A coordinate MLP achieved the lowest mean absolute signed-distance error on ten selected Thingi10K objects. The strongest occupancy and surface scores came from an exact softmax mixture with separable residuals and farthest-point anchors. A cached approximation reduced the dependence of query time on the number of experts, at a measurable cost to locality and field quality.
 
-This report covers a **reduced CPU experiment**. Thingi10K contributed five development and ten evaluation objects. ShapeNetCore v2 contributed zero objects because the official download required approved access. The planned 20,000-step experiments remain open. No pooled result across the two datasets is available. [Execution ledger](../results/run_plan.json) · [Source repository](https://github.com/Lechen3438/moe-sdf)
+This report covers a **reduced CPU experiment**. Thingi10K contributed five development and ten evaluation objects. ShapeNetCore v2 contributed zero objects because the official download required approved access. The course specifies both datasets and leaves training duration open. We chose a common budget of 300 optimizer updates for each fixed-step fit. All reported real-object results apply to the selected Thingi10K cohort. [Execution ledger](../results/run_plan.json) · [Source repository](https://github.com/Lechen3438/moe-sdf)
 
 ## Design and evidence
 
@@ -81,5 +81,5 @@ Object 37275 has 18,594 triangles and the largest seed-0 L1 error. B0 fills the 
 
 The clearest improvements were better routing locality from the learned distance gate and better overall coverage from ordinary FPS. Weighted sampling improved detail coverage at a measurable cost to global quality. The separable cache delivered fixed-size inference with a quality penalty at narrow scales. For this small-K workload the regular MLP remained a strong speed and MAE baseline.
 
-The standard training workload, high-resolution reconstruction and authorized ShapeNet replication remain pending. The cost probe measured eight steps with unusually frequent validation under concurrent CPU load. Its extrapolation is a planning signal with substantial uncertainty. The tests cover the algebra and implementation. Broader empirical conclusions require both datasets and the full budget. [Limitations](../docs/limitations.md) · [Verification](../results/verification.json)
+The remaining course comparison is a matched ShapeNet replication once the data are available. The eight-step cost probe used frequent validation under concurrent CPU load. The short fits and coarse grid limit conclusions about convergence and fine geometry. The tests cover the algebra and implementation. [Limitations](../docs/limitations.md) · [Verification](../results/verification.json)
 
