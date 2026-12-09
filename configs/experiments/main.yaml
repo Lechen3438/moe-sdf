@@ -1,2 +1,3 @@
-role: main
-sampler: fps
+# Match the completed Thingi10K study on the second course dataset.
+extends: reduced
+datasets: [shapenet]
