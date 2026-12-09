@@ -29,8 +29,15 @@
     "L0": 0.07675183337414637,
     "BM": 0.058515520751825534
   },
-  "estimate_serial_cpu_hours_thingi10k": 1716.9790147290769,
-  "assumptions": "Linear extrapolation of eight measured CPU steps with one validation per run. Heavy validation and concurrent workers inflate this estimate. Excludes final mesh extraction. No GPU conversion.",
+  "fixed_steps": 300,
+  "cohorts": {
+    "thingi10k": "reduced",
+    "shapenet": "main"
+  },
+  "blocked_datasets": [
+    "shapenet"
+  ],
+  "assumptions": "The cost probe used eight steps with one validation under concurrent load. The course comparison uses equal fixed-step budgets.",
   "status": {
     "development": {
       "total": 10,
@@ -67,13 +74,7 @@
       "completed": 18,
       "failed": 0,
       "pending": 0
-    },
-    "main": {
-      "total": 300,
-      "completed": 0,
-      "failed": 0,
-      "pending": 300
     }
   },
-  "shapenet": "Blocked pending authorized ShapeNetCore v2 files. Planned 5 development and 10 main shapes."
+  "shapenet": "See main.json for admitted shapes and access status."
 }
