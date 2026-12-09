@@ -5,12 +5,12 @@ datasets: [thingi10k, shapenet]
 role: main
 models: [B0, B1, D0, P0, P1, S1, L1, S0, L0, BM]
 seeds: [0, 1, 2]
-steps: 20000
+steps: 300
 batch: 4096
 eik_points: 512
 weights: [1.0, 0.1, 0.0, 0.0]
 lr: 0.001
-validate: 500
+validate: 100
 threshold: 0.02
 seconds: null
 max_total_gpu_hours: null
