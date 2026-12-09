@@ -1,0 +1,112 @@
+{
+  "version": "2d5d3b2f3cd3711028ad75b12788c13b25559ec6",
+  "screened": 9997,
+  "eligible": 4301,
+  "shapes": [
+    {
+      "id": "37322",
+      "path": "37322.npz",
+      "category": "12-99",
+      "faces": 32,
+      "role": "dev"
+    },
+    {
+      "id": "37620",
+      "path": "37620.npz",
+      "category": "12-99",
+      "faces": 12,
+      "role": "main"
+    },
+    {
+      "id": "37622",
+      "path": "37622.npz",
+      "category": "12-99",
+      "faces": 28,
+      "role": "main"
+    },
+    {
+      "id": "36069",
+      "path": "36069.npz",
+      "category": "100-499",
+      "faces": 160,
+      "role": "dev"
+    },
+    {
+      "id": "36082",
+      "path": "36082.npz",
+      "category": "100-499",
+      "faces": 148,
+      "role": "main"
+    },
+    {
+      "id": "36372",
+      "path": "36372.npz",
+      "category": "100-499",
+      "faces": 148,
+      "role": "main"
+    },
+    {
+      "id": "36086",
+      "path": "36086.npz",
+      "category": "500-1999",
+      "faces": 584,
+      "role": "dev"
+    },
+    {
+      "id": "36090",
+      "path": "36090.npz",
+      "category": "500-1999",
+      "faces": 584,
+      "role": "main"
+    },
+    {
+      "id": "36373",
+      "path": "36373.npz",
+      "category": "500-1999",
+      "faces": 584,
+      "role": "main"
+    },
+    {
+      "id": "37272",
+      "path": "37272.npz",
+      "category": "2000-4999",
+      "faces": 4450,
+      "role": "dev"
+    },
+    {
+      "id": "37278",
+      "path": "37278.npz",
+      "category": "2000-4999",
+      "faces": 2074,
+      "role": "main"
+    },
+    {
+      "id": "37280",
+      "path": "37280.npz",
+      "category": "2000-4999",
+      "faces": 2074,
+      "role": "main"
+    },
+    {
+      "id": "34785",
+      "path": "34785.npz",
+      "category": "5000-19999",
+      "faces": 11652,
+      "role": "dev"
+    },
+    {
+      "id": "37275",
+      "path": "37275.npz",
+      "category": "5000-19999",
+      "faces": 18594,
+      "role": "main"
+    },
+    {
+      "id": "37284",
+      "path": "37284.npz",
+      "category": "5000-19999",
+      "faces": 11942,
+      "role": "main"
+    }
+  ]
+}
