@@ -1,0 +1,11 @@
+dataset,category,model,shapes,runs,failed,pending,mesh_failed,mae,mae_sd,rmse,rmse_sd,near_mae,near_mae_sd,far_mae,far_mae_sd,sign,sign_sd,iou,iou_sd,chamfer,chamfer_sd,f005,f005_sd,f01,f01_sd,oriented,oriented_sd,absolute,absolute_sd,parameters,parameters_sd,train_s,train_s_sd,steps,steps_sd,latency_us,latency_us_sd,state_bytes,state_bytes_sd,mesh_s,mesh_s_sd,export_bytes,export_bytes_sd
+thingi10k,all,B0,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,B1,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,D0,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,P0,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,P1,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,S1,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,L1,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,S0,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,L0,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+thingi10k,all,BM,0,0,0,30,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

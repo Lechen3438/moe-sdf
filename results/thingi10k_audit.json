@@ -1,0 +1,392 @@
+[
+  {
+    "id": "37322",
+    "path": "37322.npz",
+    "category": "12-99",
+    "faces": 32,
+    "role": "dev",
+    "sha256": "be05563a309bf7464ce2871a479f0fc5839fdd6423ce29133ac7b8cef8b46639",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      16.466667,
+      0.0,
+      2.5
+    ],
+    "scale": 4.490502222222221,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.010381416999734938,
+    "prepare_s": 0.077453959005652
+  },
+  {
+    "id": "37620",
+    "path": "37620.npz",
+    "category": "12-99",
+    "faces": 12,
+    "role": "main",
+    "sha256": "987535a0f32c2175eee142bea5ba2929fc96c227d21996738401449fe50e5d90",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      15.0
+    ],
+    "scale": 16.666666666666668,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.010065208974992856,
+    "prepare_s": 0.06396112500806339
+  },
+  {
+    "id": "37622",
+    "path": "37622.npz",
+    "category": "12-99",
+    "faces": 28,
+    "role": "main",
+    "sha256": "5caed9cc1c51ea63120e8f54f6a958bfca8c2fd3b693ae5ae5576f80ed73db55",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      2.25
+    ],
+    "scale": 11.11111111111111,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.010223124991171062,
+    "prepare_s": 0.07652408399735577
+  },
+  {
+    "id": "36069",
+    "path": "36069.npz",
+    "category": "100-499",
+    "faces": 160,
+    "role": "dev",
+    "sha256": "f5d56f8e525b63b408a9b908e9baade26996727117bd18a61cfaa4b46542a242",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.7676726317473603,
+      13.413329655074469,
+      46.698187564338525
+    ],
+    "scale": 38.17661666666666,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.010391290998086333,
+    "prepare_s": 0.0821316660149023
+  },
+  {
+    "id": "36082",
+    "path": "36082.npz",
+    "category": "100-499",
+    "faces": 148,
+    "role": "main",
+    "sha256": "c594e5c067d4efd31586e69f6516efe78a658e22c7c1d9b1185413011df74555",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      -0.10177844085503907,
+      -12.731603355817331,
+      -17.692832917347967
+    ],
+    "scale": 39.16666666666687,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.010547959012910724,
+    "prepare_s": 0.0831882499915082
+  },
+  {
+    "id": "36372",
+    "path": "36372.npz",
+    "category": "100-499",
+    "faces": 148,
+    "role": "main",
+    "sha256": "38918ea35cebd35756fbc3229bcfbc7deea2c4cbb6f1ad1fdfd96ed196da6b77",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      8.881784197001252e-16,
+      0.0,
+      39.246
+    ],
+    "scale": 43.60666666666667,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.010512624983675778,
+    "prepare_s": 0.07832858301117085
+  },
+  {
+    "id": "36086",
+    "path": "36086.npz",
+    "category": "500-1999",
+    "faces": 584,
+    "role": "dev",
+    "sha256": "8b95ab729286665210dba53212ac8b56c57251466f53a37669621252779e83a5",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      31.153249740600586
+    ],
+    "scale": 34.61472193400065,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.011661083990475163,
+    "prepare_s": 0.15647666697623208
+  },
+  {
+    "id": "36090",
+    "path": "36090.npz",
+    "category": "500-1999",
+    "faces": 584,
+    "role": "main",
+    "sha256": "0bb0def680b6a5a3577a2063cf56c6ce19ce7280ad536d35c4a588cd955e959c",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      22.208242177963257,
+      -4.489150047302246,
+      17.300987243652344
+    ],
+    "scale": 36.62933349609375,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.012632458994630724,
+    "prepare_s": 0.14668020899989642
+  },
+  {
+    "id": "36373",
+    "path": "36373.npz",
+    "category": "500-1999",
+    "faces": 584,
+    "role": "main",
+    "sha256": "144abc6e39a9d385887b752d3d9ed722ddbb8c3f5ddc58b4028a1849bd3c6b6d",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      36.718990325927734
+    ],
+    "scale": 40.7988781399197,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.013317208009539172,
+    "prepare_s": 0.14790083401021548
+  },
+  {
+    "id": "37272",
+    "path": "37272.npz",
+    "category": "2000-4999",
+    "faces": 4450,
+    "role": "dev",
+    "sha256": "82b3d10288739010ac784e904d0c332a4714b6ef1ba50f1ee2d10e509b257596",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      1.7763568394002505e-15,
+      7.105427357601002e-15,
+      27.5
+    ],
+    "scale": 32.03924444444445,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.015059541998198256,
+    "prepare_s": 0.21451424999395385
+  },
+  {
+    "id": "37278",
+    "path": "37278.npz",
+    "category": "2000-4999",
+    "faces": 2074,
+    "role": "main",
+    "sha256": "da38ae514c273d355a707a985942925a5b4f561394b4ddf7065c953ce0a6d2a4",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      18.0
+    ],
+    "scale": 38.333333333333336,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.013063708000117913,
+    "prepare_s": 0.18676941699231975
+  },
+  {
+    "id": "37280",
+    "path": "37280.npz",
+    "category": "2000-4999",
+    "faces": 2074,
+    "role": "main",
+    "sha256": "79872c03553563b39447e8e46c6f1aefbcdaf7700d34135701467c3f9d8ece82",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      18.0
+    ],
+    "scale": 38.333333333333336,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.014192874979926273,
+    "prepare_s": 0.28734087498742156
+  },
+  {
+    "id": "34785",
+    "path": "34785.npz",
+    "category": "5000-19999",
+    "faces": 11652,
+    "role": "dev",
+    "sha256": "6a67f36345908c4cc589119912ba95d5eab69cb0f07b9988cd466bf1d9308ef1",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      -2.6585159301757812,
+      2.6585159301757812,
+      0.0
+    ],
+    "scale": 16.398351457383896,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.01694554099231027,
+    "prepare_s": 0.4583031249931082
+  },
+  {
+    "id": "37275",
+    "path": "37275.npz",
+    "category": "5000-19999",
+    "faces": 18594,
+    "role": "main",
+    "sha256": "8f0f88310979914cb1c20120565f782eea44417cf43c96cdc6fc032211972fc4",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      30.0
+    ],
+    "scale": 48.33333333333333,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.021142249985132366,
+    "prepare_s": 0.44208516701473854
+  },
+  {
+    "id": "37284",
+    "path": "37284.npz",
+    "category": "5000-19999",
+    "faces": 11942,
+    "role": "main",
+    "sha256": "da46f829bbd65e1dc5dea2250f16fd2baa9e9d68af1702497b229b4c94c1f4b7",
+    "manifest": "7fc060ca3af3d18c541e7a9e1d02322ea29963a236490cede0cfcf4772169070",
+    "center": [
+      0.0,
+      0.0,
+      5.5
+    ],
+    "scale": 22.22222222222222,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "backend": "libigl 2.6.3",
+    "status": "accepted",
+    "pool_s": 0.019678791984915733,
+    "prepare_s": 0.4736273339949548
+  }
+]

@@ -1,0 +1,79 @@
+{
+  "hardware": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu": "arm",
+    "python": "3.12.8",
+    "cuda": false,
+    "mps": true,
+    "gpu": null,
+    "versions": {
+      "numpy": "2.5.5",
+      "torch": "2.15.0",
+      "trimesh": "5.2.2",
+      "scipy": "1.18.1",
+      "scikit-image": "0.26.0"
+    },
+    "threads": 1
+  },
+  "max_total_gpu_hours": null,
+  "pilot_shape": "37322",
+  "seconds_per_step_including_validation": {
+    "B0": 0.07042905200069072,
+    "B1": 2.36416346362239,
+    "D0": 2.442183078124799,
+    "P0": 2.4538420312492235,
+    "P1": 2.496963833251357,
+    "S1": 0.14893666662828764,
+    "L1": 0.0776560989979771,
+    "S0": 0.11243251037376467,
+    "L0": 0.07675183337414637,
+    "BM": 0.058515520751825534
+  },
+  "estimate_serial_cpu_hours_thingi10k": 1716.9790147290769,
+  "assumptions": "Linear extrapolation of eight measured CPU steps with one validation per run. Heavy validation and concurrent workers inflate this estimate. Excludes final mesh extraction. No GPU conversion.",
+  "status": {
+    "development": {
+      "total": 10,
+      "completed": 10,
+      "failed": 0,
+      "pending": 0
+    },
+    "cost": {
+      "total": 10,
+      "completed": 10,
+      "failed": 0,
+      "pending": 0
+    },
+    "reduced": {
+      "total": 300,
+      "completed": 300,
+      "failed": 0,
+      "pending": 0
+    },
+    "timed": {
+      "total": 80,
+      "completed": 80,
+      "failed": 0,
+      "pending": 0
+    },
+    "ablation": {
+      "total": 44,
+      "completed": 44,
+      "failed": 0,
+      "pending": 0
+    },
+    "smoke": {
+      "total": 18,
+      "completed": 18,
+      "failed": 0,
+      "pending": 0
+    },
+    "main": {
+      "total": 300,
+      "completed": 0,
+      "failed": 0,
+      "pending": 300
+    }
+  },
+  "shapenet": "Blocked pending authorized ShapeNetCore v2 files. Planned 5 development and 10 main shapes."
+}

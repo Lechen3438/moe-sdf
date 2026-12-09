@@ -1,0 +1,3092 @@
+{
+  "blocked": [
+    "shapenet"
+  ],
+  "config": {
+    "data": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "device": "cpu",
+    "threads": 1,
+    "datasets": [
+      "thingi10k",
+      "shapenet"
+    ],
+    "role": "main",
+    "models": [
+      "B0",
+      "B1",
+      "D0",
+      "P0",
+      "P1",
+      "S1",
+      "L1",
+      "S0",
+      "L0",
+      "BM"
+    ],
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "steps": 20000,
+    "batch": 4096,
+    "eik_points": 512,
+    "weights": [
+      1.0,
+      0.1,
+      0.0,
+      0.0
+    ],
+    "lr": 0.001,
+    "validate": 500,
+    "threshold": 0.02,
+    "seconds": null,
+    "max_total_gpu_hours": null,
+    "k": 128,
+    "rank": 128,
+    "basis": 32,
+    "query": 32,
+    "embedding": 16,
+    "width": 64,
+    "regular_width": 128,
+    "regular_depth": 6,
+    "tau": 1.0,
+    "ell": 0.2,
+    "floor": 0.02,
+    "eps": 1e-08,
+    "projection": 17,
+    "alpha": 1.0,
+    "tangent": true,
+    "sampler": "fps",
+    "chunk": 2048,
+    "expert_chunk": 64,
+    "resolution": 256,
+    "surface_points": 100000,
+    "sweep": {},
+    "shapes": [],
+    "batches": [
+      1,
+      1024,
+      65536
+    ],
+    "counts": [
+      32,
+      64,
+      128,
+      256,
+      512,
+      1024,
+      2048
+    ],
+    "warmup": 10,
+    "repeats": 40
+  },
+  "runs": [
+    {
+      "key": "thingi10k-37620-B0-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-B1-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-D0-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-P0-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-P1-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-S1-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-L1-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-S0-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-L0-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-BM-0",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37620-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-B0-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-B1-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-D0-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-P0-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-P1-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-S1-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-L1-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-S0-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-L0-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-BM-1",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37620-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-B0-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-B1-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-D0-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-P0-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-P1-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-S1-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-L1-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-S0-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-L0-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37620-BM-2",
+      "dataset": "thingi10k",
+      "id": "37620",
+      "category": "12-99",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37620-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-B0-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-B1-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-D0-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-P0-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-P1-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-S1-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-L1-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-S0-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-L0-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-BM-0",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37622-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-B0-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-B1-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-D0-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-P0-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-P1-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-S1-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-L1-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-S0-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-L0-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-BM-1",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37622-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-B0-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-B1-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-D0-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-P0-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-P1-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-S1-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-L1-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-S0-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-L0-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37622-BM-2",
+      "dataset": "thingi10k",
+      "id": "37622",
+      "category": "12-99",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37622-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-B0-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-B1-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-D0-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-P0-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-P1-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-S1-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-L1-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-S0-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-L0-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-BM-0",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36082-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-B0-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-B1-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-D0-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-P0-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-P1-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-S1-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-L1-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-S0-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-L0-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-BM-1",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36082-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-B0-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-B1-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-D0-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-P0-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-P1-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-S1-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-L1-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-S0-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-L0-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36082-BM-2",
+      "dataset": "thingi10k",
+      "id": "36082",
+      "category": "100-499",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36082-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-B0-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-B1-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-D0-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-P0-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-P1-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-S1-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-L1-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-S0-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-L0-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-BM-0",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36372-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-B0-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-B1-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-D0-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-P0-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-P1-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-S1-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-L1-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-S0-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-L0-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-BM-1",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36372-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-B0-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-B1-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-D0-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-P0-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-P1-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-S1-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-L1-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-S0-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-L0-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36372-BM-2",
+      "dataset": "thingi10k",
+      "id": "36372",
+      "category": "100-499",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36372-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-B0-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-B1-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-D0-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-P0-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-P1-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-S1-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-L1-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-S0-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-L0-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-BM-0",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36090-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-B0-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-B1-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-D0-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-P0-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-P1-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-S1-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-L1-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-S0-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-L0-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-BM-1",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36090-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-B0-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-B1-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-D0-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-P0-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-P1-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-S1-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-L1-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-S0-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-L0-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36090-BM-2",
+      "dataset": "thingi10k",
+      "id": "36090",
+      "category": "500-1999",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36090-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-B0-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-B1-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-D0-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-P0-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-P1-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-S1-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-L1-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-S0-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-L0-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-BM-0",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-36373-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-B0-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-B1-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-D0-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-P0-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-P1-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-S1-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-L1-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-S0-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-L0-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-BM-1",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-36373-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-B0-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-B1-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-D0-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-P0-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-P1-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-S1-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-L1-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-S0-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-L0-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-36373-BM-2",
+      "dataset": "thingi10k",
+      "id": "36373",
+      "category": "500-1999",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-36373-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-B0-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-B1-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-D0-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-P0-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-P1-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-S1-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-L1-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-S0-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-L0-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-BM-0",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37278-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-B0-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-B1-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-D0-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-P0-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-P1-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-S1-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-L1-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-S0-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-L0-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-BM-1",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37278-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-B0-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-B1-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-D0-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-P0-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-P1-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-S1-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-L1-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-S0-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-L0-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37278-BM-2",
+      "dataset": "thingi10k",
+      "id": "37278",
+      "category": "2000-4999",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37278-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-B0-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-B1-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-D0-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-P0-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-P1-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-S1-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-L1-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-S0-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-L0-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-BM-0",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37280-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-B0-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-B1-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-D0-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-P0-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-P1-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-S1-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-L1-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-S0-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-L0-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-BM-1",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37280-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-B0-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-B1-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-D0-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-P0-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-P1-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-S1-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-L1-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-S0-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-L0-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37280-BM-2",
+      "dataset": "thingi10k",
+      "id": "37280",
+      "category": "2000-4999",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37280-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-B0-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-B1-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-D0-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-P0-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-P1-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-S1-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-L1-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-S0-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-L0-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-BM-0",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37275-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-B0-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-B1-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-D0-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-P0-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-P1-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-S1-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-L1-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-S0-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-L0-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-BM-1",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37275-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-B0-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-B1-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-D0-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-P0-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-P1-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-S1-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-L1-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-S0-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-L0-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37275-BM-2",
+      "dataset": "thingi10k",
+      "id": "37275",
+      "category": "5000-19999",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37275-BM-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-B0-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "B0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-B0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-B1-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "B1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-B1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-D0-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "D0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-D0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-P0-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "P0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-P0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-P1-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "P1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-P1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-S1-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "S1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-S1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-L1-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "L1",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-L1-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-S0-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "S0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-S0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-L0-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "L0",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-L0-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-BM-0",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "BM",
+      "seed": 0,
+      "output": "runs/main/thingi10k-37284-BM-0",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-B0-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "B0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-B0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-B1-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "B1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-B1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-D0-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "D0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-D0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-P0-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "P0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-P0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-P1-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "P1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-P1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-S1-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "S1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-S1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-L1-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "L1",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-L1-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-S0-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "S0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-S0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-L0-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "L0",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-L0-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-BM-1",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "BM",
+      "seed": 1,
+      "output": "runs/main/thingi10k-37284-BM-1",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-B0-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "B0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-B0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-B1-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "B1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-B1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-D0-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "D0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-D0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-P0-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "P0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-P0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-P1-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "P1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-P1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-S1-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "S1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-S1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-L1-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "L1",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-L1-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-S0-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "S0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-S0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-L0-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "L0",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-L0-2",
+      "status": "pending"
+    },
+    {
+      "key": "thingi10k-37284-BM-2",
+      "dataset": "thingi10k",
+      "id": "37284",
+      "category": "5000-19999",
+      "model": "BM",
+      "seed": 2,
+      "output": "runs/main/thingi10k-37284-BM-2",
+      "status": "pending"
+    }
+  ]
+}

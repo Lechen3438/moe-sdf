@@ -1,0 +1,50 @@
+[
+  {
+    "id": "sphere",
+    "role": "dev",
+    "category": "analytic",
+    "sha256": "sphere",
+    "manifest": "analytic-v1",
+    "center": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": 1.0,
+    "settings": {
+      "pool": 1200,
+      "queries": 5000,
+      "audit": 500,
+      "volume": 1024,
+      "data_seed": 42
+    },
+    "backend": "analytic",
+    "status": "accepted",
+    "pool_s": 0.0006707920110784471,
+    "prepare_s": 0.0034163340169470757
+  },
+  {
+    "id": "box",
+    "role": "dev",
+    "category": "analytic",
+    "sha256": "box",
+    "manifest": "analytic-v1",
+    "center": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": 1.0,
+    "settings": {
+      "pool": 1200,
+      "queries": 5000,
+      "audit": 500,
+      "volume": 1024,
+      "data_seed": 42
+    },
+    "backend": "analytic",
+    "status": "accepted",
+    "pool_s": 0.0007125419797375798,
+    "prepare_s": 0.0022778329730499536
+  }
+]

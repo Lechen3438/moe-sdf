@@ -1,0 +1,8 @@
+{
+  "command": "pytest -q",
+  "result": "16 passed, 50 warnings in 3.66s",
+  "warnings": "scikit-image Marching Cubes uses a NumPy shape assignment deprecated in NumPy 2.5.",
+  "lint": "ruff check --isolated --select F,E9,I src scripts tests passed",
+  "smoke": "18 completed runs. Sphere and box regular fields beat training-median controls.",
+  "language_review": "English project sources, config, docs, results and authored figure labels. Original course materials and Chinese task inputs excluded."
+}
