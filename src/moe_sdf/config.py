@@ -28,4 +28,17 @@ def config(path):
     ):
         if type(c[key]) != int or c[key] <= 0:
             raise ValueError(f"Invalid {key}")
+    if c["gate_mode"] not in ("shared", "per_expert", "adaptive"):
+        raise ValueError(f"Invalid gate_mode: {c['gate_mode']}")
+    if c["gate_kernel"] not in ("gaussian", "cauchy"):
+        raise ValueError(f"Invalid gate_kernel: {c['gate_kernel']}")
+    if c["feature_type"] not in ("iid", "orf"):
+        raise ValueError(f"Invalid feature_type: {c['feature_type']}")
+    if (
+        c["gate_power"] <= 0
+        or c["ell_knn_scale"] <= 0
+        or c["gate_lr_scale"] <= 0
+        or c["eta_min"] < 0
+    ):
+        raise ValueError("Invalid gate or learning-rate hyperparameter")
     return c

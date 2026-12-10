@@ -3,11 +3,12 @@ import pytest
 import torch
 import trimesh
 
+from moe_sdf.attention import make_omega
 from moe_sdf.config import config
-from moe_sdf.data import normalize, oracle
+from moe_sdf.data import normalize, oracle, surface
 from moe_sdf.evaluation import extract
 from moe_sdf.models import make
-from moe_sdf.sampling import sample
+from moe_sdf.sampling import sample, variation
 from moe_sdf.training import gradient
 
 torch.set_num_threads(1)
@@ -172,3 +173,142 @@ def test_gradients_and_cache(tmp_path):
         gradient(hot(z), z)
     with pytest.raises(ValueError):
         example("B1")[0].build_cache()
+
+
+def test_per_expert_gate_identity_and_export(tmp_path):
+    m, x = example("L2", k=9)
+    q = m.query(x)
+    ell = m.ell
+    assert ell.shape == (9,) and not torch.allclose(ell, ell[0].expand_as(ell))
+    ref = ell.mean()
+    direct = q @ m.keys.T / m.tau - (x[:, None] - m.p).square().sum(-1) / (
+        2 * ell.square()
+    )
+    v_q = torch.cat(
+        [
+            q / m.tau**0.5,
+            x / ref,
+            x.square().sum(1, keepdim=True) / ((2.0**0.5) * ref),
+        ],
+        1,
+    )
+    inv_ell2 = 1.0 / ell[:, None].square()
+    v_k = torch.cat(
+        [
+            m.keys / m.tau**0.5,
+            ref * m.p * inv_ell2,
+            (ref / (2.0**0.5)) * (1.0 / ref.square() - inv_ell2),
+        ],
+        1,
+    )
+    aug = v_q @ v_k.T - 0.5 * m.p.square().sum(1, keepdim=True).T * inv_ell2.T
+    aug_shifted = aug - x.square().sum(1, keepdim=True) / (2 * ref.square())
+    torch.testing.assert_close(direct, aug_shifted, atol=1e-12, rtol=1e-10)
+    torch.testing.assert_close(
+        direct.softmax(1), aug.softmax(1), atol=1e-12, rtol=1e-10
+    )
+
+    x_req = x.clone().requires_grad_(True)
+    explicit_out = m(x_req, path="explicit_kernel")
+    cached_out = m(x_req)
+    torch.testing.assert_close(explicit_out, cached_out, atol=1e-9, rtol=1e-7)
+    torch.testing.assert_close(
+        gradient(explicit_out, x_req),
+        gradient(cached_out, x_req),
+        atol=1e-9,
+        rtol=1e-7,
+    )
+    assert torch.autograd.gradcheck(m, (x.clone().requires_grad_(),))
+    m(x).sum().backward()
+    assert torch.isfinite(m.rho.grad).all() and (m.rho.grad.abs() > 0).all()
+
+    m.eval().requires_grad_(False)
+    out = tmp_path / "l2_export.pt"
+    m.export_inference(out)
+    hot = torch.load(out, weights_only=False)
+    torch.testing.assert_close(hot(x), m(x), atol=1e-9, rtol=1e-7)
+    assert not any(9 in t.shape for t in hot.state_dict().values())
+
+
+def test_cauchy_gate_and_linear_rejection():
+    m, x = example("DC", k=6)
+    y, aux = m.predict_sdf(x, return_aux=True)
+    assert (aux["weights"] >= 0).all()
+    torch.testing.assert_close(aux["weights"].sum(1), torch.ones(len(x), dtype=y.dtype))
+    with torch.no_grad():
+        m.keys.zero_()
+        m.rho.fill_(0.0)
+    w = m(x, True)[1]["weights"]
+    assert (w.gather(1, torch.cdist(x, m.p).argsort(1)).diff(dim=1) <= 1e-12).all()
+    m(x).sum().backward()
+    assert torch.isfinite(m.rho.grad).all() and m.rho.grad.norm() > 0
+
+    c = config("configs/experiments/smoke.yaml")
+    p = torch.randn(6, 3)
+    n = torch.nn.functional.normalize(p)
+    with pytest.raises(ValueError):
+        make(dict(c, model="L1", gate_kernel="cauchy"), p, n)
+
+
+def test_orf_block_orthogonality_and_variance():
+    dim, rank = 16, 40
+    omega = make_omega(rank, dim, seed=11, feature_type="orf").double()
+    assert omega.shape == (rank, dim)
+    torch.testing.assert_close(
+        omega, make_omega(rank, dim, seed=11, feature_type="orf").double()
+    )
+    for block_start in (0, dim):
+        block = omega[block_start : block_start + dim]
+        unit = torch.nn.functional.normalize(block, dim=1)
+        torch.testing.assert_close(
+            unit @ unit.T, torch.eye(dim, dtype=torch.double), atol=1e-6, rtol=1e-6
+        )
+    gen = torch.Generator().manual_seed(21)
+    u = torch.randn(32, dim, generator=gen, dtype=torch.double) * 0.3
+    v = torch.randn(32, dim, generator=gen, dtype=torch.double) * 0.3
+    p_true = (u @ v.T).softmax(1)
+    tv = {"iid": [], "orf": []}
+    for kind in ("iid", "orf"):
+        for s in range(64):
+            w = make_omega(32, dim, seed=100 + s, feature_type=kind).double()
+            phi_u = ((u @ w.T) - 0.5 * u.square().sum(1, keepdim=True)).exp()
+            phi_v = ((v @ w.T) - 0.5 * v.square().sum(1, keepdim=True)).exp()
+            raw = phi_u @ phi_v.T
+            p_hat = raw / raw.sum(1, keepdim=True)
+            tv[kind].append(float((p_hat - p_true).abs().sum(1).mean() / 2))
+    assert np.mean(tv["orf"]) < np.mean(tv["iid"])
+    assert np.median(tv["orf"]) < np.median(tv["iid"])
+
+
+def test_geometry_fps_avoids_alpha_collapse():
+    box = trimesh.creation.box([1.6, 1.2, 0.8])
+    rng = np.random.default_rng(7)
+    p, n = surface(box, "box", 4000, rng)
+    scores = variation(p, n)
+    assert 0.0 < float((scores > 0).mean()) < 1.0
+    ids_fps = sample(p, n, 32, "fps", 0)
+    ids_a0 = sample(p, n, 32, "geometry", 0, alpha=0.0, scores=scores)
+    ids_a05 = sample(p, n, 32, "geometry", 0, alpha=0.5, scores=scores)
+    ids_a2 = sample(p, n, 32, "geometry", 0, alpha=2.0, scores=scores)
+    np.testing.assert_array_equal(ids_fps, ids_a0)
+    assert not np.array_equal(ids_a0, ids_a05)
+    assert not np.array_equal(ids_a05, ids_a2)
+
+
+def test_winding_number_multi_body_track():
+    pytest.importorskip("igl")
+    s1 = trimesh.creation.icosphere(subdivisions=3, radius=0.4)
+    s2 = trimesh.creation.icosphere(subdivisions=3, radius=0.25).apply_translation(
+        [1.1, 0.0, 0.0]
+    )
+    multi = trimesh.util.concatenate([s1, s2])
+    with pytest.raises(ValueError):
+        normalize(multi.copy(), strict=True)
+    admitted, center, scale = normalize(multi.copy(), strict=False)
+    assert admitted.metadata["track"] == "winding_number"
+    assert admitted.metadata["sign_backend"] == "fast_winding_number"
+    pts = (
+        np.array([[0.0, 0.0, 0.0], [1.1, 0.0, 0.0], [0.55, 0.0, 0.0]]) - center
+    ) / scale
+    sdf = oracle(admitted, pts, "multi").ravel()
+    assert sdf[0] < -0.1 and sdf[1] < -0.05 and sdf[2] > 0.05

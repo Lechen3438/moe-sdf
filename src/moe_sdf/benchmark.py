@@ -10,7 +10,7 @@ import numpy as np
 import psutil
 import torch
 
-from .attention import FrozenField
+from .attention import FrozenField, make_omega
 from .data import save_json
 from .models import make
 from .training import environment, gradient, restore, sync
@@ -141,11 +141,12 @@ def approximation(path):
         y, a = model(x, True, "softmax")
         for r in [32, 64, 128, 256]:
             for seed in range(5):
-                model.omega = torch.randn(
+                model.omega = make_omega(
                     r,
                     model.omega.size(1),
-                    generator=torch.Generator().manual_seed(seed),
-                )
+                    seed,
+                    getattr(model, "feature_type", "iid"),
+                ).to(model.omega.dtype)
                 out, aux = model(x, True, "explicit_kernel")
                 den = aux["denominator"]
                 rows.append(

@@ -74,15 +74,25 @@ def anchors(c, a):
     method = {
         "B1": "random",
         "D0": "random",
+        "D1": "random",
+        "DC": "random",
         "DF": "random",
         "P0": "fps",
         "P1": "geometry",
     }.get(model, c["sampler"])
     if method is None:
         raise ValueError("First freeze the development sampler")
+    sampler_tag = "geometry_cvt_v3" if method == "geometry" else method
     key = hashlib.sha256(
         str(
-            (a["meta"]["sha256"], c["data"], method, c["k"], c["seed"], c["alpha"])
+            (
+                a["meta"]["sha256"],
+                c["data"],
+                sampler_tag,
+                c["k"],
+                c["seed"],
+                c["alpha"],
+            )
         ).encode()
     ).hexdigest()
     path = Path("data/anchors") / (key + ".json")
@@ -163,8 +173,33 @@ def fit(c: dict, directory: Path, resume=True):
     train, val = [torch.from_numpy(a["split"] == i).to(device) for i in (0, 1)]
     vx, vy = x[val], y[val]
     x, y = x[train], y[train]
-    optimizer = torch.optim.Adam(model.parameters(), lr=c["lr"])
-    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, c["steps"])
+    lr_scale = (
+        5.0
+        if (
+            c["model"] in ("D1", "DC", "S2", "L2")
+            and c.get("gate_lr_scale", 1.0) == 1.0
+        )
+        else float(c.get("gate_lr_scale", 1.0))
+    )
+    if (
+        lr_scale != 1.0
+        and getattr(model, "rho", None) is not None
+        and model.rho.requires_grad
+    ):
+        base_params = [
+            param for name, param in model.named_parameters() if name != "rho"
+        ]
+        optimizer = torch.optim.Adam(
+            [
+                {"params": base_params, "lr": c["lr"]},
+                {"params": [model.rho], "lr": c["lr"] * lr_scale},
+            ]
+        )
+    else:
+        optimizer = torch.optim.Adam(model.parameters(), lr=c["lr"])
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, c["steps"], eta_min=float(c.get("eta_min", 0.0))
+    )
     last = directory / "last.pt"
     best = directory / "best.pt"
     elapsed, step, curve, best_mae = 0.0, 0, [], float("inf")
@@ -227,7 +262,11 @@ def fit(c: dict, directory: Path, resume=True):
             )
             if not np.isfinite(mae):
                 raise FloatingPointError("Nonfinite validation error")
-            ell = float(model.ell) if getattr(model, "ell", None) is not None else None
+            ell = (
+                float(model.ell.mean())
+                if getattr(model, "ell", None) is not None
+                else None
+            )
         sync(device)
         elapsed = perf_counter() - start
         curve.append(

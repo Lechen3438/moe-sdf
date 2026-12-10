@@ -1,0 +1,6 @@
+extends: converged_dev
+role: main
+sampler: geometry
+ell_knn_scale: 0.75
+seeds: [0, 1, 2]
+models: [B0, S0, S1, S2, L0, L1, L2]

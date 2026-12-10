@@ -77,6 +77,35 @@ Object 37620 has 12 triangles. Columns compare the reference and three fitted fi
 
 Object 37275 has 18,594 triangles and the largest seed-0 L1 error. B0 fills the cavity, while the gated mixtures produce disconnected or truncated surfaces. Local field agreement can coexist with a bad zero set. All 300 reduced runs yielded a surface, yet 24 of 30 B0 and 26 of 30 L1 extractions were open. Resolution, limited optimization and predictions reaching the domain boundary all merit further investigation.
 
+## Converged 1,000-step Thingi10K comparison and method upgrades
+
+Because 300 updates with batch size 128 and a 32³ extraction grid underfit complex geometry and leave learned gate scales nearly stationary, we conducted an expanded converged study (`converged.yaml`, 12 models, and `converged_multi.yaml`, 3 seeds / 210 runs) using 1,000 updates, batch size 512, K=64 anchors, a 64³ extraction grid and 10,000 surface evaluation samples, together with three targeted method upgrades:
+
+1. **Adaptive per-expert distance modulation (`D1`, `S2`, `L2`) and Cauchy control (`DC`).** Rather than constraining all anchors to a single scalar bandwidth (`D0`), each expert learns its own scale $\ell_j$ initialized from 0.75 times its mean 3-nearest-anchor spacing with a 5× gate learning-rate group. Centering quadratic spatial terms around $\bar\ell=\mathrm{mean}(\ell_j)$ yields a $(d+4)$-dimensional inner-product factorization so `FrozenField` exports remain strictly independent of $K$.
+2. **Centroidal medoid geometry-aware sampling (`P1`).** Normalizing multi-scale normal variation over active candidates ($\kappa_i>10^{-6}$) with an inner coherence factor eliminates 95th-percentile collapse on CAD meshes, and curvature-weighted centroidal Voronoi medoid relaxation places anchors inside curved cells rather than on unstable $90^\circ$ knife-edges. On the five development shapes (`converged_dev.yaml`), `P1` reduced validation MAE from `0.00906` (`P0`) and `0.01203` (`D0`) to `0.00838` (IoU `0.7951` versus `0.7730`), selecting `sampler: geometry` before held-out evaluation.
+3. **Orthogonal random features (`L2`).** Replacing IID Gaussian rows (`L1`) with $\chi_m$-scaled Haar-orthogonal feature blocks reduced held-out kernel approximation MAE against exact softmax from `0.0622` to `0.0520`.
+
+| Model | Runs | MAE ± SD | Near MAE | IoU | Chamfer | F at 1% | Parameters | Mesh s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| B0 (1-seed / 3-seed) | 10 / 30 | 0.01176 / 0.01228 ± 0.00405 | 0.00966 / 0.01017 | 0.6884 / 0.6814 | 0.02331 / 0.02407 | 0.6655 / 0.6434 | 28417 | 0.74 |
+| B1 (Random, no gate) | 10 | 0.02030 ± 0.00624 | 0.01656 | 0.5294 | 0.03694 | 0.4858 | 13329 | 30.74 |
+| DF (Random, fixed $\ell$) | 10 | 0.01289 ± 0.00700 | 0.01028 | 0.6725 | 0.02332 | 0.6433 | 13330 | 31.08 |
+| D0 (Random, shared $\ell$) | 10 | 0.01271 ± 0.00705 | 0.01016 | 0.6719 | 0.02325 | 0.6478 | 13330 | 29.15 |
+| D1 (Random, adaptive $\ell_j$) | 10 | 0.01229 ± 0.00591 | 0.00955 | 0.6860 | 0.02397 | 0.6513 | 13393 | 27.10 |
+| DC (Random, Cauchy gate) | 10 | 0.01507 ± 0.00484 | 0.01260 | 0.6549 | 0.02573 | 0.5910 | 13393 | 25.91 |
+| P0 (FPS, shared $\ell$) | 10 | 0.00966 ± 0.00388 | 0.00820 | 0.7710 | 0.02196 | 0.6885 | 13330 | 25.16 |
+| P1 (CVT-Geo FPS, shared $\ell$) | 10 | 0.00947 ± 0.00393 | 0.00799 | 0.7616 | 0.02227 | 0.6844 | 13330 | 22.63 |
+| S1 (Separable, shared $\ell$, 3-seed) | 30 | 0.00849 ± 0.00362 | 0.00739 | 0.8009 | 0.02044 | 0.7256 | 14673 | 1.69 |
+| S2 (Separable, adaptive $\ell_j$, 3-seed) | 30 | 0.00798 ± 0.00346 | 0.00694 | 0.8068 | 0.02017 | 0.7369 | 14736 | 1.46 |
+| L1 (Linear IID, shared $\ell$, 3-seed) | 30 | 0.01265 ± 0.00592 | 0.01020 | 0.6879 | 0.02519 | 0.6545 | 14673 | 0.75 |
+| L2 (Linear ORF, adaptive $\ell_j$, 3-seed) | 30 | 0.01116 ± 0.00429 | 0.00929 | 0.7140 | 0.02437 | 0.6684 | 14736 | 0.68 |
+
+![Converged held-out quality and locality across 12 models](figures/converged_improvements.png)
+
+Under converged optimization, every gated FPS/CVT expert model outperformed the coordinate MLP `B0` despite using half as many parameters (`14.7k` versus `28.4k`). Across 30 three-seed runs (`converged_paired.csv`), `S2` achieved a paired MAE reduction over `B0` of `−0.00430` (95% object-bootstrap CI `[−0.00645, −0.00232]`) and raised occupancy IoU from `0.6814` to `0.8068`. Even the $K$-free cached linear model `L2` surpassed `B0` in MAE (`0.01116` versus `0.01228`, paired difference `−0.00112`), near-surface MAE (`0.00929` versus `0.01017`), occupancy IoU (`0.7140` versus `0.6814`) and F-score at 1% (`0.6684` versus `0.6434`), while extracting `64³` meshes in `0.68 s` (40× faster than conditional MoE). On random anchors, adaptive per-expert Gaussian gating (`D1`) outperformed shared (`D0`), fixed (`DF`) and unmodulated (`B1`) variants in both overall and near-surface MAE (`0.00955`), whereas heavy-tailed Cauchy decay (`DC`) admitted excessive distant mass (`0.417`).
+
+![Converged reconstructions and error slices on complex object 37275](figures/converged_field-37275.png)
+
 ## Scope and conclusion
 
 The clearest improvements were better routing locality from the learned distance gate and better overall coverage from ordinary FPS. Weighted sampling improved detail coverage at a measurable cost to global quality. The separable cache delivered fixed-size inference with a quality penalty at narrow scales. For this small-K workload the regular MLP remained a strong speed and MAE baseline.

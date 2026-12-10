@@ -2,7 +2,7 @@
 
 A reproducible PyTorch study for Data Mining, Problem 2. The task is to compress a known surface into a signed field. Each object gets its own model. The repository contains running code, measurements and a [research report](reports/final_report.md).
 
-**Study status.** The reduced Thingi10K comparison covers ten held-out evaluation objects, ten configurations and three seeds. There are 80 additional timed fits and 44 development ablations. The course comparison uses a shared 300-step budget selected for this study. The remaining ShapeNet evaluation requires authorized data access. [Run ledger](results/run_plan.json) · [Measured tables](reports/tables.md) · [Limitations](docs/limitations.md)
+**Study status.** In addition to the initial 300-step reduced Thingi10K baseline (ten held-out objects, ten configurations, three seeds), the repository includes a converged 1,000-step study (`converged.yaml` across 12 configurations and `converged_multi.yaml` across 210 three-seed runs) evaluating adaptive per-expert Gaussian distance modulation (`D1`, `S2`, `L2`), Cauchy gate controls (`DC`), centroidal medoid geometry-aware sampling (`P1`) and orthogonal random features (`L2`), plus an audited fast-winding-number admission track (`--allow-winding`) for multi-part ShapeNet assemblies. The remaining ShapeNet evaluation requires authorized data access. [Run ledger](results/run_plan.json) · [Measured tables](reports/tables.md) · [Limitations](docs/limitations.md)
 
 ![Quality and cost across fields](reports/figures/tradeoffs.png)
 

@@ -92,6 +92,7 @@ def main():
                 args.data_root or Path("data") / args.dataset,
                 args.manifest or Path("manifests") / (args.dataset + ".json"),
                 c["data"],
+                strict=bool(c.get("strict_mesh", True)),
             )
         case "smoke":
             prepare("synthetic", None, None, c["data"])

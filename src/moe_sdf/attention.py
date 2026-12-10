@@ -1,4 +1,4 @@
-"""Stable IID positive features. The exported module has no expert axis."""
+"""Stable positive random features (IID and orthogonal) with K-free cached export."""
 
 import copy
 import hashlib
@@ -6,6 +6,27 @@ import math
 
 import torch
 from torch import Tensor, nn
+
+
+def make_omega(rank: int, dim: int, seed: int, feature_type: str = "iid") -> Tensor:
+    generator = torch.Generator().manual_seed(seed)
+    if feature_type == "iid":
+        return torch.randn(rank, dim, generator=generator)
+    if feature_type != "orf":
+        raise ValueError(f"Unsupported feature_type: {feature_type}")
+    blocks = []
+    needed = (rank + dim - 1) // dim
+    for _ in range(needed):
+        g = torch.randn(dim, dim, generator=generator, dtype=torch.float64)
+        q, r = torch.linalg.qr(g)
+        signs = torch.diagonal(r).sign()
+        signs = torch.where(signs == 0, torch.ones_like(signs), signs)
+        q = (q * signs).T
+        chi_norms = torch.randn(
+            dim, dim, generator=generator, dtype=torch.float64
+        ).norm(dim=1, keepdim=True)
+        blocks.append((chi_norms * q).to(torch.float32))
+    return torch.cat(blocks, dim=0)[:rank].contiguous()
 
 
 def project(v: Tensor, omega: Tensor) -> Tensor:
@@ -20,10 +41,20 @@ def key_terms(model):
     v = model.keys / math.sqrt(model.tau)
     if model.ell is None:
         logits = project(v, model.omega)
-    else:
+    elif not getattr(model, "per_expert_gate", False):
         pos = model.p / model.ell
         logits = project(torch.cat((v, pos), 1), model.omega) - 0.5 * pos.square().sum(
             1, keepdim=True
+        )
+    else:
+        ell = model.ell[:, None]
+        ref = model.ell.mean()
+        inv_ell2 = 1.0 / ell.square()
+        pos_linear = ref * model.p * inv_ell2
+        pos_quad = (ref / math.sqrt(2.0)) * (1.0 / ref.square() - inv_ell2)
+        logits = (
+            project(torch.cat((v, pos_linear, pos_quad), 1), model.omega)
+            - 0.5 * model.p.square().sum(1, keepdim=True) * inv_ell2
         )
     offset = logits.amax(0).detach()
     return (logits - offset).exp(), offset
@@ -32,7 +63,12 @@ def key_terms(model):
 def query_terms(model, x, offset):
     v = model.query(x) / math.sqrt(model.tau)
     if model.ell is not None:
-        v = torch.cat((v, x / model.ell), 1)
+        if not getattr(model, "per_expert_gate", False):
+            v = torch.cat((v, x / model.ell), 1)
+        else:
+            ref = model.ell.mean()
+            quad = x.square().sum(1, keepdim=True) / (math.sqrt(2.0) * ref)
+            v = torch.cat((v, x / ref, quad), 1)
     logq = project(v, model.omega) + offset
     return (logq - logq.amax(1, keepdim=True).detach()).exp()
 
@@ -65,7 +101,16 @@ def cached(model, x, cache, aux=False):
 
 
 def fingerprint(model):
-    h = hashlib.sha256(str((model.tau, model.floor, model.tangent, model.eps)).encode())
+    meta = (
+        model.tau,
+        model.floor,
+        model.tangent,
+        model.eps,
+        getattr(model, "gate_mode", "shared"),
+        getattr(model, "gate_kernel", "gaussian"),
+        getattr(model, "feature_type", "iid"),
+    )
+    h = hashlib.sha256(str(meta).encode())
     for name, value in model.state_dict().items():
         h.update(str((name, value.dtype, value.shape)).encode())
         h.update(value.detach().cpu().contiguous().numpy().tobytes())
@@ -82,9 +127,19 @@ class FrozenField(nn.Module):
         self.query = copy.deepcopy(source.query)
         self.basis = copy.deepcopy(source.basis)
         self.tau, self.eps = source.tau, source.eps
+        self.per_expert_gate = bool(getattr(source, "per_expert_gate", False))
         table, offset = source.build_cache()
+        ell_snapshot = (
+            None
+            if source.ell is None
+            else (
+                source.ell.mean().detach().clone()
+                if self.per_expert_gate
+                else source.ell.detach().clone()
+            )
+        )
         for name, v in [
-            ("ell", source.ell),
+            ("ell", ell_snapshot),
             ("omega", source.omega),
             ("table", table),
             ("offset", offset),

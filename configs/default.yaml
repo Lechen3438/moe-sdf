@@ -25,6 +25,14 @@ regular_depth: 6
 tau: 1.0
 ell: 0.2
 floor: 0.02
+gate_mode: shared
+gate_kernel: gaussian
+gate_power: 1.0
+ell_knn_scale: 0.75
+gate_lr_scale: 1.0
+feature_type: iid
+eta_min: 0.0
+strict_mesh: true
 eps: 1.0e-8
 projection: 17
 alpha: 1.0

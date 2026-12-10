@@ -6,7 +6,14 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from .attention import FrozenField, aggregate, cached, key_terms, query_terms
+from .attention import (
+    FrozenField,
+    aggregate,
+    cached,
+    key_terms,
+    make_omega,
+    query_terms,
+)
 
 
 def network(inputs: int, width: int, depth: int, out: int):
@@ -47,29 +54,71 @@ class MoE(Field):
         self.tau, self.floor, self.eps = c["tau"], c["floor"], c["eps"]
         self.tangent = c["tangent"]
         self.chunk, self.block = c["chunk"], c["expert_chunk"]
-        if self.tau <= 0 or not 0 < self.floor < c["ell"] or not 0 < self.eps < 1:
+        self.gate_mode = c.get("gate_mode", "shared")
+        self.gate_kernel = c.get("gate_kernel", "gaussian")
+        self.gate_power = float(c.get("gate_power", 1.0))
+        self.feature_type = c.get("feature_type", "iid")
+        if (
+            self.tau <= 0
+            or not 0 < self.floor < c["ell"]
+            or not 0 < self.eps < 1
+            or self.gate_mode not in ("shared", "per_expert", "adaptive")
+            or self.gate_kernel not in ("gaussian", "cauchy")
+            or self.gate_power <= 0
+        ):
             raise ValueError("Invalid temperature, distance scale or denominator floor")
+        if kind == "linear" and gate != "none" and self.gate_kernel != "gaussian":
+            raise ValueError("Linear attention cache requires a Gaussian distance gate")
+        self.per_expert_gate = gate != "none" and self.gate_mode in (
+            "per_expert",
+            "adaptive",
+        )
         d, w = c["query"], c["width"]
         self.query = network(3, w, 2, d)
         self.keys = nn.Parameter(torch.randn(len(p), d) * 0.05)
-        self.rho = (
-            None
-            if gate == "none"
-            else nn.Parameter(
+        if gate == "none":
+            self.rho = None
+        elif self.gate_mode == "shared":
+            self.rho = nn.Parameter(
                 torch.tensor(math.log(math.expm1(c["ell"] - self.floor))),
                 requires_grad=gate == "learned",
             )
-        )
+        elif self.gate_mode == "per_expert" or len(p) <= 1:
+            init_val = math.log(math.expm1(c["ell"] - self.floor))
+            self.rho = nn.Parameter(
+                torch.full((len(p),), init_val, dtype=self.p.dtype),
+                requires_grad=gate == "learned",
+            )
+        else:
+            with torch.no_grad():
+                dists = torch.cdist(self.p.double(), self.p.double())
+                dists.fill_diagonal_(float("inf"))
+                k_nn = min(3, len(self.p) - 1)
+                nn_dist = dists.topk(k_nn, largest=False).values.mean(dim=1)
+                low = max(0.08, float(self.floor) + 1e-3, 2.0 * float(self.floor))
+                init_ell = (float(c.get("ell_knn_scale", 1.0)) * nn_dist).clamp(
+                    min=low, max=0.8
+                )
+                delta = (init_ell - self.floor).clamp_min(1e-6)
+                rho_init = torch.where(
+                    delta > 20.0, delta, torch.log(torch.expm1(delta))
+                )
+            self.rho = nn.Parameter(
+                rho_init.to(self.p.dtype),
+                requires_grad=gate == "learned",
+            )
         if kind == "conditional_softmax":
             self.embedding = nn.Parameter(torch.randn(len(p), c["embedding"]) * 0.05)
             self.residual = network(12 + c["embedding"], w, 3, 1)
         else:
             self.basis = network(3, w, 3, c["basis"])
             self.u = nn.Parameter(torch.randn(len(p), c["basis"]) * 0.05)
-            generator = torch.Generator().manual_seed(c["projection"])
+            spatial_dim = 0 if gate == "none" else (4 if self.per_expert_gate else 3)
             self.register_buffer(
                 "omega",
-                torch.randn(c["rank"], d + 3 * (gate != "none"), generator=generator),
+                make_omega(
+                    c["rank"], d + spatial_dim, c["projection"], self.feature_type
+                ),
             )
         self.invalidate_cache()
 
@@ -87,6 +136,11 @@ class MoE(Field):
             self.floor,
             self.tangent,
             self.eps,
+            self.gate_mode,
+            self.gate_kernel,
+            self.gate_power,
+            self.feature_type,
+            self.per_expert_gate,
             tuple(
                 (id(t), t._version, t.device, t.dtype)
                 for t in (*self.parameters(), *self.buffers())
@@ -96,6 +150,8 @@ class MoE(Field):
     def build_cache(self, differentiable=False):
         if self.kind == "conditional_softmax":
             raise ValueError("Conditional residuals cannot be pre-aggregated")
+        if self.ell is not None and self.gate_kernel != "gaussian":
+            raise ValueError("Non-Gaussian distance gates cannot be pre-aggregated")
         if differentiable:
             return aggregate(self)
         if self.training or any(t.requires_grad for t in self.parameters()):
@@ -109,6 +165,8 @@ class MoE(Field):
 
     def explicit(self, x, kernel, aux):
         if kernel:
+            if self.ell is not None and self.gate_kernel != "gaussian":
+                raise ValueError("Kernel path requires a Gaussian distance gate")
             keys, offset = key_terms(self)
             raw = query_terms(self, x, offset) @ keys.T
             denom = raw.sum(1, keepdim=True)
@@ -116,9 +174,14 @@ class MoE(Field):
         else:
             logits = self.query(x) @ self.keys.T / self.tau
             if self.ell is not None:
-                logits = logits - (x[:, None] - self.p).square().sum(-1) / (
-                    2 * self.ell.square()
-                )
+                dist_sq = (x[:, None] - self.p).square().sum(-1)
+                if self.gate_kernel == "gaussian":
+                    logits = logits - dist_sq / (2 * self.ell.square())
+                else:
+                    beta = self.gate_power
+                    logits = logits - beta * torch.log1p(
+                        dist_sq / (2 * beta * self.ell.square())
+                    )
             a = logits.softmax(1)
         total = x.new_zeros((len(x), 1))
         basis = None if self.kind == "conditional_softmax" else self.basis(x)
@@ -177,12 +240,34 @@ def make(c, p=None, n=None):
     name = c["model"]
     if name in ("B0", "BM", "regular"):
         return Regular(c)
-    if name not in ("B1", "D0", "DF", "P0", "P1", "S0", "S1", "L0", "L1"):
-        raise ValueError("Unknown model ID")
+    valid = (
+        "B1",
+        "D0",
+        "D1",
+        "DC",
+        "DF",
+        "P0",
+        "P1",
+        "S0",
+        "S1",
+        "S2",
+        "L0",
+        "L1",
+        "L2",
+    )
+    if name not in valid:
+        raise ValueError(f"Unknown model ID: {name}")
+    cfg = dict(c)
+    if name in ("D1", "DC", "S2", "L2") and cfg.get("gate_mode", "shared") == "shared":
+        cfg["gate_mode"] = "adaptive"
+    if name == "DC" and cfg.get("gate_kernel", "gaussian") == "gaussian":
+        cfg["gate_kernel"] = "cauchy"
+    if name == "L2" and cfg.get("feature_type", "iid") == "iid":
+        cfg["feature_type"] = "orf"
     kind = {"S": "separable_softmax", "L": "linear"}.get(name[0], "conditional_softmax")
     gate = (
         "none"
         if name in ("B1", "S0", "L0")
         else ("fixed" if name == "DF" else "learned")
     )
-    return MoE(c, p, n, kind, gate)
+    return MoE(cfg, p, n, kind, gate)

@@ -369,10 +369,159 @@ def geometry(rows, folder):
     return worst
 
 
+def converged_plots(conv_rows, multi_rows, folder):
+    table = {r["model"]: r for r in summary(conv_rows)}
+    order = [
+        m
+        for m in [
+            "B0",
+            "B1",
+            "DF",
+            "D0",
+            "D1",
+            "DC",
+            "P0",
+            "P1",
+            "S1",
+            "S2",
+            "L1",
+            "L2",
+        ]
+        if m in table
+    ]
+    if not order:
+        return
+    fig, axes = plt.subplots(1, 3, figsize=(12.2, 3.8))
+    colors = [
+        "#555555"
+        if m == "B0"
+        else (
+            ORANGE if m in ("D1", "DC") else (TEAL if m in ("P1", "S2", "L2") else BLUE)
+        )
+        for m in order
+    ]
+    axes[0].bar(order, [table[m]["mae"] for m in order], color=colors)
+    axes[0].axhline(
+        table["B0"]["mae"], color="#555555", ls="--", lw=0.9, label="B0 baseline"
+    )
+    axes[0].set(title="Held-out SDF MAE (lower is better)", ylabel="MAE")
+    axes[0].tick_params(axis="x", rotation=35)
+    axes[0].legend(frameon=False, fontsize=8)
+
+    axes[1].bar(order, [table[m]["iou"] for m in order], color=colors)
+    axes[1].axhline(table["B0"]["iou"], color="#555555", ls="--", lw=0.9)
+    axes[1].set(
+        title="Volumetric occupancy IoU (higher is better)",
+        ylabel="IoU",
+        ylim=(0.45, 0.88),
+    )
+    axes[1].tick_params(axis="x", rotation=35)
+
+    # Panel 3: Distance modulation & ORF routing locality (far mass vs learned scale spread)
+    mod_models = [
+        m
+        for m in ["B1", "DF", "D0", "D1", "P0", "P1", "S1", "S2", "L1", "L2"]
+        if m in table
+    ]
+    far_vals = [
+        avg(
+            [r["routing"] for r in conv_rows if r["model"] == m and "routing" in r],
+            "far_mass",
+        )
+        for m in mod_models
+    ]
+    bar_cols = [TEAL if m in ("D1", "P1", "S2", "L2") else BLUE for m in mod_models]
+    axes[2].bar(mod_models, far_vals, color=bar_cols)
+    axes[2].set(
+        title="Distant expert mass (> 0.5, lower is more local)",
+        ylabel="Attention mass beyond d = 0.5",
+    )
+    axes[2].tick_params(axis="x", rotation=35)
+    save(fig, folder / "converged_improvements.png")
+
+    # Render converged field slice & mesh comparison on complex object 37275 if checkpoints exist
+    items = {
+        r["model"]: Path(r["output"])
+        for r in conv_rows
+        if r["id"] == "37275" and r["seed"] == 0
+    }
+    lineup = ["B0", "D1", "P1", "S2", "L2"]
+    if all(m in items and (items[m] / "best.pt").exists() for m in lineup):
+        import torch
+        import trimesh
+
+        from .data import oracle
+        from .training import get_data, restore
+
+        torch.set_num_threads(1)
+        _, c = restore(items["B0"] / "best.pt")
+        a = get_data(c)
+        gt = trimesh.Trimesh(a["vertices"], a["faces"], process=False)
+        span = np.linspace(-1, 1, 96)
+        xy = np.stack(np.meshgrid(span, span), -1).reshape(-1, 2)
+        x = torch.tensor(np.c_[xy, np.zeros(len(xy))], dtype=torch.float32)
+        truth = oracle(gt, x.numpy(), "37275").reshape(96, 96)
+        cols = ["Reference", *lineup]
+        fig = plt.figure(figsize=(13.2, 6.2))
+        for j, mid in enumerate(cols):
+            ax = fig.add_subplot(3, len(cols), j + 1, projection="3d")
+            mesh = (
+                gt
+                if j == 0
+                else (
+                    trimesh.load_mesh(items[mid] / "mesh.ply")
+                    if (items[mid] / "mesh.ply").exists()
+                    else None
+                )
+            )
+            if mesh is not None:
+                ax.plot_trisurf(
+                    *mesh.vertices.T,
+                    triangles=mesh.faces,
+                    color="#66b6b0",
+                    linewidth=0,
+                    antialiased=False,
+                )
+            ax.set(xlim=(-1, 1), ylim=(-1, 1), zlim=(-1, 1), title=mid)
+            ax.set_box_aspect([1, 1, 1], zoom=1.25)
+            ax.set_axis_off()
+            if j == 0:
+                pred = truth
+            else:
+                with torch.no_grad():
+                    model, _ = restore(items[mid] / "best.pt")
+                    pred = model(x).numpy().reshape(96, 96)
+            for i, (img, cmap, lo, hi, lbl) in enumerate(
+                [
+                    (pred, "RdBu_r", -0.4, 0.4, "Signed distance"),
+                    (abs(pred - truth), "magma", 0.0, 0.12, "Absolute error"),
+                ]
+            ):
+                ax2 = fig.add_subplot(3, len(cols), (i + 1) * len(cols) + j + 1)
+                im = ax2.imshow(img, origin="lower", cmap=cmap, vmin=lo, vmax=hi)
+                if i == 0 and pred.min() < 0 < pred.max():
+                    ax2.contour(pred, levels=[0], colors="black", linewidths=0.65)
+                ax2.set(xticks=[], yticks=[])
+                if j == 0:
+                    ax2.set_ylabel(lbl)
+                if j == len(cols) - 1:
+                    fig.colorbar(im, ax=ax2, shrink=0.75)
+        save(fig, folder / "converged_field-37275.png")
+
+
 def summarize(root: Path, output: Path):
     folder = output / "figures"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ["reduced", "smoke", "timed", "development", "main"]:
+    for name in [
+        "reduced",
+        "smoke",
+        "timed",
+        "development",
+        "main",
+        "converged_dev",
+        "converged",
+        "converged_multi",
+    ]:
         runs = read(root, name).get("runs", [])
         if name == "main":
             # Combine the two matched cohorts without pooling their statistics.
@@ -381,6 +530,10 @@ def summarize(root: Path, output: Path):
             continue
         table = summary(runs)
         write_csv(root / f"{name}_summary.csv", table)
+        if name == "converged_multi":
+            rows = [r for r in runs if r["status"] == "complete"]
+            if rows:
+                write_csv(root / "converged_paired.csv", paired(rows))
         if name == "reduced":
             write_csv(root / "by_category.csv", summary(runs, True))
             rows = [r for r in runs if r["status"] == "complete"]
@@ -396,6 +549,16 @@ def summarize(root: Path, output: Path):
                 if Path(rows[0]["output"]).is_dir():
                     worst = geometry(rows, folder)
                     save_json(root / "examples.json", dict(worst_l1=worst))
+    conv_rows = [
+        r for r in read(root, "converged").get("runs", []) if r["status"] == "complete"
+    ]
+    multi_rows = [
+        r
+        for r in read(root, "converged_multi").get("runs", [])
+        if r["status"] == "complete"
+    ]
+    if conv_rows:
+        converged_plots(conv_rows, multi_rows, folder)
     export_tables(root, output)
     bench = read(root, "cpu_benchmark").get("rows", [])
     if bench:
@@ -411,7 +574,13 @@ def export_tables(root, output):
         "",
     ]
     for label, name in [
-        ("Thingi10K, fixed steps", "reduced"),
+        ("Thingi10K, converged 1,000-step comparison (12 models)", "converged"),
+        (
+            "Thingi10K, converged 3-seed comparison (separable and linear)",
+            "converged_multi",
+        ),
+        ("Thingi10K, converged development selection", "converged_dev"),
+        ("Thingi10K, fixed steps (300-step baseline)", "reduced"),
         ("ShapeNet, fixed steps", "main"),
         ("Thingi10K, nominal two seconds", "timed"),
         ("Analytic controls", "smoke"),
@@ -485,6 +654,9 @@ def export_tables(root, output):
                     "ablation",
                     "smoke",
                     "main",
+                    "converged_dev",
+                    "converged",
+                    "converged_multi",
                 ]
                 if (rows := read(root, name).get("runs"))
             },
