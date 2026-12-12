@@ -41,31 +41,61 @@ class Thingi10KAdapter:
 ADAPTERS = {"shapenet": ShapeNetAdapter, "thingi10k": Thingi10KAdapter}
 
 
-def normalize(mesh: trimesh.Trimesh):
+def normalize(mesh: trimesh.Trimesh, strict: bool = True):
     import igl
 
-    if not np.isfinite(mesh.vertices).all():
-        raise ValueError("Nonfinite geometry")
+    if (
+        len(mesh.vertices) == 0
+        or len(mesh.faces) == 0
+        or not np.isfinite(mesh.vertices).all()
+    ):
+        raise ValueError("Nonfinite or empty geometry")
     # Unify identical position indices at OBJ texture seams and STL triangle boundaries.
     mesh.merge_vertices(merge_tex=True, merge_norm=True, digits_vertex=12)
+    if not strict:
+        mesh.update_faces(mesh.nondegenerate_faces())
+        mesh.update_faces(mesh.unique_faces())
     mesh.remove_unreferenced_vertices()
+    if len(mesh.vertices) == 0 or len(mesh.faces) == 0 or mesh.extents.max() <= 0:
+        raise ValueError("Degenerate geometry after vertex/face cleanup")
     checks = dict(
-        nondegenerate=mesh.nondegenerate_faces().all(),
-        unique=mesh.unique_faces().all(),
-        closed=mesh.is_watertight,
-        oriented=mesh.is_winding_consistent,
-        manifold=igl.is_vertex_manifold(mesh.faces).all()
-        and igl.is_edge_manifold(mesh.faces),
-        positive=mesh.volume > 0,
-        single=mesh.body_count == 1,
+        nondegenerate=bool(mesh.nondegenerate_faces().all()),
+        unique=bool(mesh.unique_faces().all()),
+        closed=bool(mesh.is_watertight),
+        oriented=bool(mesh.is_winding_consistent),
+        manifold=bool(
+            igl.is_vertex_manifold(mesh.faces).all()
+            and igl.is_edge_manifold(mesh.faces)
+        ),
+        positive=bool(mesh.volume > 0) if mesh.is_watertight else False,
+        single=bool(mesh.body_count == 1),
     )
-    if not all(checks.values()):
+    if strict and not all(checks.values()):
         raise ValueError(
             "Rejected geometry: " + ", ".join(k for k, v in checks.items() if not v)
         )
     center = mesh.bounds.mean(0)
     scale = float(mesh.extents.max() / 1.8)
     mesh.vertices = (mesh.vertices - center) / scale
+    strict_ok = all(checks.values())
+    sign_backend = "pseudonormal" if strict_ok else "fast_winding_number"
+    if not strict_ok:
+        rng = np.random.default_rng(0)
+        probes = rng.uniform(-0.9, 0.9, (2048, 3))
+        d = igl.signed_distance(
+            probes,
+            mesh.vertices,
+            mesh.faces,
+            igl.SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER,
+        )[0]
+        if not np.isfinite(d).all() or (d < -1e-3).mean() < 1e-3:
+            raise ValueError(
+                "Rejected geometry: winding number found no valid interior volume"
+            )
+    mesh.metadata["quality_checks"] = checks
+    mesh.metadata["body_count"] = int(mesh.body_count)
+    mesh.metadata["track"] = "strict_manifold" if strict_ok else "winding_number"
+    mesh.metadata["sign_backend"] = sign_backend
     return mesh, center, scale
 
 
@@ -78,11 +108,20 @@ def oracle(mesh, x: np.ndarray, sid: str) -> np.ndarray:
     else:
         import igl
 
+        use_winding = (
+            mesh is not None
+            and mesh.metadata.get("sign_backend") == "fast_winding_number"
+        )
+        sign_type = (
+            igl.SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER
+            if use_winding
+            else igl.SIGNED_DISTANCE_TYPE_PSEUDONORMAL
+        )
         s = igl.signed_distance(
             x.astype(float),
             mesh.vertices,
             mesh.faces,
-            igl.SIGNED_DISTANCE_TYPE_PSEUDONORMAL,
+            sign_type,
         )[0]
     if not np.isfinite(s).all():
         raise ValueError("Invalid signed distances")
@@ -98,7 +137,7 @@ def surface(mesh, sid, count, rng):
     return points, mesh.face_normals[faces]
 
 
-def prepare_one(dataset, item, root, config, manifest_hash):
+def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True):
     start = perf_counter()
     sid = item["id"]
     rng = np.random.default_rng(config["data_seed"])
@@ -112,7 +151,10 @@ def prepare_one(dataset, item, root, config, manifest_hash):
     else:
         source = Path(root) / item["path"]
         sha = digest(source)
-        mesh, center, scale = normalize(ADAPTERS[dataset].load(source))
+        use_strict = strict and item.get("track") != "winding_number"
+        mesh, center, scale = normalize(
+            ADAPTERS[dataset].load(source), strict=use_strict
+        )
     t = perf_counter()
     p, n = surface(mesh, sid, config["pool"], rng)
     audit, _ = surface(mesh, sid, config["audit"], rng)
@@ -151,6 +193,16 @@ def prepare_one(dataset, item, root, config, manifest_hash):
         backend="analytic"
         if dataset == "synthetic"
         else "libigl " + importlib.metadata.version("libigl"),
+        track="analytic"
+        if dataset == "synthetic"
+        else mesh.metadata.get("track", "strict_manifold"),
+        sign_backend="analytic"
+        if dataset == "synthetic"
+        else mesh.metadata.get("sign_backend", "pseudonormal"),
+        body_count=1 if dataset == "synthetic" else mesh.metadata.get("body_count", 1),
+        quality_checks=None
+        if dataset == "synthetic"
+        else mesh.metadata.get("quality_checks"),
         status="accepted",
         pool_s=pool_time,
         prepare_s=perf_counter() - start,
@@ -174,7 +226,7 @@ def prepare_one(dataset, item, root, config, manifest_hash):
     return meta
 
 
-def prepare(dataset, root, manifest, config):
+def prepare(dataset, root, manifest, config, strict: bool = True):
     if dataset == "synthetic":
         entries = [
             dict(id=s, role="dev", category="analytic") for s in ["sphere", "box"]
@@ -191,7 +243,7 @@ def prepare(dataset, root, manifest, config):
     audit = []
     for item in entries:
         try:
-            row = prepare_one(dataset, item, root, config, fingerprint)
+            row = prepare_one(dataset, item, root, config, fingerprint, strict=strict)
         except Exception as exc:
             row = dict(**item, status="failed", error=str(exc))
         print(item["id"], row["status"], row.get("error", ""), flush=True)

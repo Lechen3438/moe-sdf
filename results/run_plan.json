@@ -74,6 +74,24 @@
       "completed": 18,
       "failed": 0,
       "pending": 0
+    },
+    "converged_dev": {
+      "total": 60,
+      "completed": 60,
+      "failed": 0,
+      "pending": 0
+    },
+    "converged": {
+      "total": 120,
+      "completed": 120,
+      "failed": 0,
+      "pending": 0
+    },
+    "converged_multi": {
+      "total": 210,
+      "completed": 210,
+      "failed": 0,
+      "pending": 0
     }
   },
   "shapenet": "See main.json for admitted shapes and access status."

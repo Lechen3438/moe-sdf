@@ -79,10 +79,18 @@ def routing(model, x, y):
     a = aux["weights"]
     distance = (x[:, None] - model.p).norm(dim=-1)
     entropy = -(a * a.clamp_min(1e-30).log()).sum(1)
+    ell_tensor = model.ell
     result = dict(
         entropy=float(entropy.mean()),
         effective=float(entropy.exp().mean()),
-        ell=None if model.ell is None else float(model.ell),
+        ell=None if ell_tensor is None else float(ell_tensor.mean()),
+        ell_min=None if ell_tensor is None else float(ell_tensor.min()),
+        ell_max=None if ell_tensor is None else float(ell_tensor.max()),
+        ell_std=(
+            None
+            if ell_tensor is None
+            else (float(ell_tensor.std()) if ell_tensor.numel() > 1 else 0.0)
+        ),
     )
     for name, mask in [
         ("near", distance <= 0.2),
