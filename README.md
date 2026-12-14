@@ -1,34 +1,26 @@
 # Local experts for signed distance fields
 
-How much does a local tangent plane help a coordinate network? Can we keep that advantage when the expert count grows? This PyTorch project studies **Data Mining, Problem 2** by fitting a separate signed distance field to each known surface.
+**Data Mining · Problem 2** asks how well a mixture of local experts can represent a known surface. We fit a separate signed distance field to each object and measure its error at held-out coordinates.
 
-[Version comparison](docs/comparison.md)  ·  [Measured tables](reports/tables.md)  ·  [Model definitions](docs/method.md)  ·  [Experiment guide](docs/experiments.md)  ·  [Run ledger](results/run_plan.json)  ·  [Limitations](docs/limitations.md)
+[Measured tables](reports/tables.md) · [Model definitions](docs/method.md) · [Experiment guide](docs/experiments.md) · [Run ledger](results/run_plan.json) · [Limitations](docs/limitations.md)
 
-## Final models
+## How much do local experts improve on a regular network?
 
-The exact model **S3** gives each surface anchor a learned distance scale. The compact model **L4** learns where to place 128 spatial features and keeps a fixed-size inference cache. Both use surface normals during fitting. On the same 20 designs, each method had 1,000 updates and three seeds per object.
+Our baseline **B0** is a coordinate MLP. The exact model **S3** blends local tangent planes with learned corrections. Each surface anchor learns how far its prediction should reach. Both methods use 1,000 optimizer updates per fit. Lower mean absolute distance error (MAE) is better.
 
-| Model | Surface anchors | Distance MAE ↓ | Volume IoU ↑ | Packed bytes |
+| Evaluation | Designs | Baseline B0 | Local experts S3 | MAE reduction |
 |---|---:|---:|---:|---:|
-| S3 · exact | 512 | 0.00241 | 0.943 | 191,808 |
-| L4 · compact | 512 | 0.00384 | 0.918 | 79,168 |
+| Primary study, 64 anchors | 50 | 0.01025 | 0.00848 | **17.2%** |
+| Matched normal supervision and tuning, 64 anchors | 30 | 0.00604 | 0.00453 | **24.9%** |
+| Larger model with normal supervision, 512 anchors | 20 | 0.00573 | 0.00241 | **58.0%** |
 
-[Accuracy and storage](docs/landmarks.md) · [Three-seed scores](results/centers_summary.csv) · [Matched surface reconstructions](reports/figures/example_centers.png) · [Inference measurements](results/deployment.csv)
+Each row compares methods on the same designs and three matched seeds. The rows cover separate cohorts. Percentages use unrounded scores. In the 30-design comparison, both methods had access to the same normal targets and learning-rate search. S3 improved on B0 on 26 of those 30 designs.
 
-## What changed relative to the earlier release?
+The 512-anchor model costs more per update. With five seconds to fit each of ten designs, B0 had lower MAE. The compact model **L4** uses 128 learned spatial features and requires 79,168 packed bytes at 512 anchors, compared with 191,808 for S3.
 
-On the [original ten test files](results/comparison_original.csv), mean absolute error fell from **0.007975 to 0.001893** at 1,000 updates. The earlier release used 64 anchors. Keeping that count and updating the training recipe brought the error to 0.003445. The final fit uses 512 anchors and costs more per step.
+[Primary study](results/main_summary.csv) · [S3 controls](results/controls_summary.csv) · [Normal supervision](docs/normal_control.md) · [Accuracy and storage](docs/landmarks.md) · [Matched reconstructions](reports/figures/example_centers.png)
 
-The original files represent three source designs. A separate comparison across 20 distinct designs found lower error on all 20 with the final recipe, at both 64 and 512 anchors. Each design is fitted separately. The test queries measure how well the field represents that surface.
-
-| Evaluation set | Earlier recipe, 64 anchors | Final recipe, 64 anchors | Final recipe, 512 anchors |
-|---|---:|---:|---:|
-| Original ten files | 0.007975 | 0.003445 | **0.001893** |
-| Twenty separate designs | 0.009448 | 0.004390 | **0.002408** |
-
-Each entry is a mean absolute error. Lower is better. The first row uses the saved release as the reference. The second applies its settings to the same objects as the final model.
-
-[How to read the comparison](docs/comparison.md) · [File-level evidence](results/comparison_files.csv) · [Independent designs](results/comparison_independent.csv)
+The [supplementary version comparison](docs/comparison.md) traces changes to initialization, training and anchor count using the earlier release as a separate reference.
 
 ## Start here
 
