@@ -1,8 +1,106 @@
 {
-  "command": "pytest -q",
-  "result": "16 passed, 50 warnings in 3.66s",
-  "warnings": "scikit-image Marching Cubes uses a NumPy shape assignment deprecated in NumPy 2.5.",
-  "lint": "ruff check --isolated --select F,E9,I src scripts tests passed",
-  "smoke": "18 completed runs. Sphere and box regular fields beat training-median controls.",
-  "language_review": "English project sources, config, docs, results and authored figure labels. Original course materials and Chinese task inputs excluded."
+  "environment": "macOS arm64, Python 3.12.8. Fresh virtual environment and an editable install from a separate project copy.",
+  "dependencies": "Pinned requirements installed. pip check found no broken requirements.",
+  "tests": {
+    "command": "python -m pytest -q",
+    "counts": "52 passed, 52 warnings in 12.88s",
+    "warnings": "scikit-image Marching Cubes assigns array shapes in a way that NumPy 2.5 deprecates."
+  },
+  "lint": "ruff check --isolated --select F,E9,I src scripts tests",
+  "dry_run": {
+    "jobs": 1800,
+    "main_result_preserved": true
+  },
+  "synthetic": {
+    "command": "moe-sdf smoke --device cpu",
+    "completed": 18,
+    "extraction_failures": 0,
+    "protected_files": [
+      "results/main.json",
+      "reports/tables.md"
+    ],
+    "regular_fields": [
+      {
+        "id": "sphere",
+        "mae": 0.006415337789803743,
+        "constant": 0.0673193633556366,
+        "closed": true
+      },
+      {
+        "id": "box",
+        "mae": 0.02175227925181389,
+        "constant": 0.0477522648870945,
+        "closed": false
+      }
+    ]
+  },
+  "resume": "The interrupted L3 test matched the uninterrupted weights, draw generator state, scheduler, best validation MAE and step exactly.",
+  "replay": {
+    "command": "python scripts/replay_fit.py --strict",
+    "key": "thingi10k_confirm-311329-L3-0",
+    "selected": 1000,
+    "published_step": 1000,
+    "absolute_differences": {
+      "mae": 0.0,
+      "rmse": 0.0,
+      "iou": 0.0,
+      "sign": 0.0,
+      "near_mae": 0.0,
+      "far_mae": 0.0
+    },
+    "reproduced": {
+      "mae": 0.0059721507132053375,
+      "rmse": 0.00942935049533844,
+      "iou": 0.9420849420849421,
+      "sign": 0.9985,
+      "near_mae": 0.004770899657160044,
+      "far_mae": 0.007390859071165323
+    },
+    "published": {
+      "mae": 0.0059721507132053375,
+      "rmse": 0.00942935049533844,
+      "iou": 0.9420849420849421,
+      "sign": 0.9985,
+      "near_mae": 0.004770899657160044,
+      "far_mae": 0.007390859071165323
+    },
+    "closed": true,
+    "mesh_failure": null,
+    "reevaluation_matched": true,
+    "export_checks": [
+      {
+        "resolution": 128,
+        "mode": "raw",
+        "triangles": 27732,
+        "closed": true
+      },
+      {
+        "resolution": 64,
+        "mode": "box_grid",
+        "triangles": 37560,
+        "closed": true
+      }
+    ]
+  },
+  "numerical_audit": {
+    "cells": 1125,
+    "queries_per_cell": 512,
+    "gradient_components": 1728000,
+    "fp32_components_outside_tolerance": 1,
+    "tolerance": {
+      "atol": 1e-05,
+      "rtol": 0.0001
+    },
+    "absolute_max": {
+      "cache_max": 1.1920928955078125e-06,
+      "cache_grad_max": 2.1457672119140625e-05,
+      "fp64_value_max": 3.3306690738754696e-15,
+      "fp64_grad_max": 1.0658141036401503e-13
+    },
+    "invalid_or_clamped": 0,
+    "against_direct_fp64": {
+      "direct_misses_vs_fp64": 8,
+      "cache_misses_vs_fp64": 9
+    }
+  }
 }

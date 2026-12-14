@@ -827,14 +827,16 @@ def deployment_plot(rows, path):
                 marker = {"B0": "X", "S3": "^", "L3P": "D", "L4P": "o"}[mid]
                 if k == "128":
                     marker = "s"
+                # The row-matched S3 and L4 points may almost coincide.
+                fill = "none" if k == "128" else "white" if k == "64" else col
                 ax.scatter(
                     r[key] / scale,
                     1000 * r["mae"],
                     marker=marker,
-                    facecolor="white" if k == "64" else col,
+                    facecolor=fill,
                     edgecolor=col,
-                    s=50,
-                    lw=1.4,
+                    s=126 if k == "128" else 44,
+                    lw=1.25,
                     zorder=3,
                 )
             ax.set_xlabel(unit)
@@ -863,7 +865,15 @@ def deployment_plot(rows, path):
                     label="64 anchors",
                 ),
                 Line2D([], [], marker="o", c=MUTE, ls="none", label="512 anchors"),
-                Line2D([], [], marker="s", c=color("S3"), ls="none", label="S3 at 128"),
+                Line2D(
+                    [],
+                    [],
+                    marker="s",
+                    mfc="none",
+                    c=color("S3"),
+                    ls="none",
+                    label="S3 at 128",
+                ),
                 Line2D([], [], ls="--", c=MUTE, label="Pareto frontier"),
             ]
         )
