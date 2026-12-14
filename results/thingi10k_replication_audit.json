@@ -1,0 +1,1042 @@
+[
+  {
+    "id": "51647",
+    "thing_id": "15644",
+    "path": "51647.npz",
+    "category": "12-99",
+    "faces": 92,
+    "role": "main",
+    "source_sha256": "12ab755de1010ac6fc6cedd762e8abbe071a3c6f44ea6b601dc331c4c29195f9",
+    "sha256": "12ab755de1010ac6fc6cedd762e8abbe071a3c6f44ea6b601dc331c4c29195f9",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": 50.0,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.13141779199941084,
+    "prepare_s": 1.6725860000005923
+  },
+  {
+    "id": "233197",
+    "thing_id": "111156",
+    "path": "233197.npz",
+    "category": "12-99",
+    "faces": 28,
+    "role": "main",
+    "source_sha256": "cfc6174a02eea26e03a62366ae2913c23f48de2b49aecba60d62c8854fe1bbd5",
+    "sha256": "cfc6174a02eea26e03a62366ae2913c23f48de2b49aecba60d62c8854fe1bbd5",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      14.999999885447323,
+      22.499998931773007,
+      14.989999771118164
+    ],
+    "scale": 24.98888770221836,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 1,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.09727558301528916,
+    "prepare_s": 0.45425004200660624
+  },
+  {
+    "id": "59942",
+    "thing_id": "18545",
+    "path": "59942.npz",
+    "category": "12-99",
+    "faces": 12,
+    "role": "main",
+    "source_sha256": "a5c3926b59b8dc36e8ccaaa471f79e0029bb4b77744273c8a9136f65b18e2e95",
+    "sha256": "a5c3926b59b8dc36e8ccaaa471f79e0029bb4b77744273c8a9136f65b18e2e95",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      2.4
+    ],
+    "scale": 4.0,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.016524665988981724,
+    "prepare_s": 0.19224970799405128
+  },
+  {
+    "id": "90223",
+    "thing_id": "30958",
+    "path": "90223.npz",
+    "category": "12-99",
+    "faces": 44,
+    "role": "main",
+    "source_sha256": "d7eb6f0add48caa2093c4398b806211a58fbf9f37e188aed3f88ccddf4f52975",
+    "sha256": "d7eb6f0add48caa2093c4398b806211a58fbf9f37e188aed3f88ccddf4f52975",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      -1.7763568394002505e-15,
+      0.0,
+      18.1859
+    ],
+    "scale": 28.576444444444444,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.01724316700710915,
+    "prepare_s": 0.267236249987036
+  },
+  {
+    "id": "89911",
+    "thing_id": "30800",
+    "path": "89911.npz",
+    "category": "100-499",
+    "faces": 140,
+    "role": "main",
+    "source_sha256": "3516b5dfadaa3164e01a22bdb71e1171a54d77f5fd6fda1e4e148b39f64a31c3",
+    "sha256": "3516b5dfadaa3164e01a22bdb71e1171a54d77f5fd6fda1e4e148b39f64a31c3",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      59.2138
+    ],
+    "scale": 65.7931111111111,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.01901083398843184,
+    "prepare_s": 0.33154204199672677
+  },
+  {
+    "id": "80939",
+    "thing_id": "27205",
+    "path": "80939.npz",
+    "category": "100-499",
+    "faces": 196,
+    "role": "main",
+    "source_sha256": "3c280ecc7ab9024b95e3bd2addeda05226846dd797698299b8ff0faef6750153",
+    "sha256": "3c280ecc7ab9024b95e3bd2addeda05226846dd797698299b8ff0faef6750153",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      -7.8000000000000025,
+      17.0,
+      4.15
+    ],
+    "scale": 41.888888888888886,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.023168166022514924,
+    "prepare_s": 0.3567992080061231
+  },
+  {
+    "id": "45409",
+    "thing_id": "13928",
+    "path": "45409.npz",
+    "category": "100-499",
+    "faces": 128,
+    "role": "main",
+    "source_sha256": "edf11bf042ccab8c358a6cc266abf5930e4bc37531b84fbb03ee088eb9b00795",
+    "sha256": "edf11bf042ccab8c358a6cc266abf5930e4bc37531b84fbb03ee088eb9b00795",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      -1.25,
+      0.0,
+      26.25
+    ],
+    "scale": 55.27777777777778,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.015432999993208796,
+    "prepare_s": 0.24113720800960436
+  },
+  {
+    "id": "83006",
+    "thing_id": "27854",
+    "path": "83006.npz",
+    "category": "100-499",
+    "faces": 128,
+    "role": "main",
+    "source_sha256": "8bc3db88511bf14b29ab4553d0d747aa6539908165b9afc6ab751394bb8c85ba",
+    "sha256": "8bc3db88511bf14b29ab4553d0d747aa6539908165b9afc6ab751394bb8c85ba",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      2.0
+    ],
+    "scale": 31.666666666666664,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.017278999992413446,
+    "prepare_s": 0.25992833299096674
+  },
+  {
+    "id": "1501590",
+    "thing_id": "950452",
+    "path": "1501590.npz",
+    "category": "500-1999",
+    "faces": 800,
+    "role": "main",
+    "source_sha256": "4ee045b537b091a4a66f1713e4e1ca5bb5c818c571b1a71d564848a34c048f7e",
+    "sha256": "4ee045b537b091a4a66f1713e4e1ca5bb5c818c571b1a71d564848a34c048f7e",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      1.5
+    ],
+    "scale": 8.333333333333334,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.01896524999756366,
+    "prepare_s": 0.890995167021174
+  },
+  {
+    "id": "59705",
+    "thing_id": "18466",
+    "path": "59705.npz",
+    "category": "500-1999",
+    "faces": 800,
+    "role": "main",
+    "source_sha256": "0a701326f64dbed4f4185560010973296be947677da31dc9562589c6e9c7d9ed",
+    "sha256": "0a701326f64dbed4f4185560010973296be947677da31dc9562589c6e9c7d9ed",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      5.0
+    ],
+    "scale": 45.08588888888889,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.01840633401297964,
+    "prepare_s": 0.5603867919999175
+  },
+  {
+    "id": "77926",
+    "thing_id": "26027",
+    "path": "77926.npz",
+    "category": "500-1999",
+    "faces": 1972,
+    "role": "main",
+    "source_sha256": "f77930a9035be9ce24d2788b02d63b13ff12497e3e7d0346887519595c7ac66e",
+    "sha256": "f77930a9035be9ce24d2788b02d63b13ff12497e3e7d0346887519595c7ac66e",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      144.74866485595703,
+      -432.8293914794922
+    ],
+    "scale": 54.61274888780382,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.02076433299225755,
+    "prepare_s": 1.0939049999869894
+  },
+  {
+    "id": "1382595",
+    "thing_id": "872617",
+    "path": "1382595.npz",
+    "category": "500-1999",
+    "faces": 748,
+    "role": "main",
+    "source_sha256": "4b0b935635d45ad1bf572b289b388d3711bd976f6d8a95e9e54764330119f26f",
+    "sha256": "4b0b935635d45ad1bf572b289b388d3711bd976f6d8a95e9e54764330119f26f",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      38.41753387451172,
+      20.913801193237305,
+      2.0
+    ],
+    "scale": 42.686148749457466,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.021527625009184703,
+    "prepare_s": 0.5327955830143765
+  },
+  {
+    "id": "520648",
+    "thing_id": "276836",
+    "path": "520648.npz",
+    "category": "2000-4999",
+    "faces": 4900,
+    "role": "main",
+    "source_sha256": "d0a5a631dd64ac6751f82ea1161213b00ef5a535a5c705bc874a4fe90cf24ee9",
+    "sha256": "d0a5a631dd64ac6751f82ea1161213b00ef5a535a5c705bc874a4fe90cf24ee9",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      25.399999618530273,
+      11.0,
+      25.399999618530273
+    ],
+    "scale": 28.22222179836697,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.03279929200652987,
+    "prepare_s": 2.801435166998999
+  },
+  {
+    "id": "669978",
+    "thing_id": "392115",
+    "path": "669978.npz",
+    "category": "2000-4999",
+    "faces": 4462,
+    "role": "main",
+    "source_sha256": "64111ac8422716836fa08580ae8e8c515e8a56710da3bcce791e7ce747cdc300",
+    "sha256": "64111ac8422716836fa08580ae8e8c515e8a56710da3bcce791e7ce747cdc300",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      -50.183783531188965,
+      8.177179336547852,
+      21.034887313842752
+    ],
+    "scale": 76.27115143669975,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.024043750017881393,
+    "prepare_s": 1.542277667002054
+  },
+  {
+    "id": "65281",
+    "thing_id": "20851",
+    "path": "65281.npz",
+    "category": "2000-4999",
+    "faces": 4960,
+    "role": "main",
+    "source_sha256": "ba38205071655f3ecef9e4aa59adc7d16720e4cf2cfe9fda89335fa372d443aa",
+    "sha256": "ba38205071655f3ecef9e4aa59adc7d16720e4cf2cfe9fda89335fa372d443aa",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      28.440616607666016,
+      47.122154235839844,
+      16.28797149658203
+    ],
+    "scale": 31.600685119628906,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 11,
+        "corrected": 11
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.021365749998949468,
+    "prepare_s": 1.6495511250104755
+  },
+  {
+    "id": "68203",
+    "thing_id": "22134",
+    "path": "68203.npz",
+    "category": "2000-4999",
+    "faces": 3488,
+    "role": "main",
+    "source_sha256": "d099066a0765d0a0edc458cae58d1d43575f72492cb3ca4b8eb3fd0d2a966ab7",
+    "sha256": "d099066a0765d0a0edc458cae58d1d43575f72492cb3ca4b8eb3fd0d2a966ab7",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      -1.3152675479650497,
+      0.5906249731779099,
+      0.0
+    ],
+    "scale": 1.166666630241606,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.025484667014097795,
+    "prepare_s": 0.8154873750172555
+  },
+  {
+    "id": "814761",
+    "thing_id": "492486",
+    "path": "814761.npz",
+    "category": "5000-19999",
+    "faces": 11694,
+    "role": "main",
+    "source_sha256": "05842c931a20e8b34c7d0d89a38a3ad3b62ac3927545df5feeb8400a363f07ec",
+    "sha256": "05842c931a20e8b34c7d0d89a38a3ad3b62ac3927545df5feeb8400a363f07ec",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      23.357998847961426,
+      -28.07300090789795,
+      4.000000202155206
+    ],
+    "scale": 45.393334494696724,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.03069312500883825,
+    "prepare_s": 0.9334760419733357
+  },
+  {
+    "id": "38261",
+    "thing_id": "11934",
+    "path": "38261.npz",
+    "category": "5000-19999",
+    "faces": 13670,
+    "role": "main",
+    "source_sha256": "56d0ab66e26e2f964e29f755446fe151385f94c7757be5023c3da74203e9fc5a",
+    "sha256": "56d0ab66e26e2f964e29f755446fe151385f94c7757be5023c3da74203e9fc5a",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      -6.326234523206949,
+      0.0,
+      15.476267267018557
+    ],
+    "scale": 21.37954923841688,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.02562583301914856,
+    "prepare_s": 0.6867290000081994
+  },
+  {
+    "id": "822696",
+    "thing_id": "497948",
+    "path": "822696.npz",
+    "category": "5000-19999",
+    "faces": 10994,
+    "role": "main",
+    "source_sha256": "55db0c34e619c335d7b903b0c4aa5053d5e76447988d02b637b0eb3dfed8463c",
+    "sha256": "55db0c34e619c335d7b903b0c4aa5053d5e76447988d02b637b0eb3dfed8463c",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      8.5,
+      -23.5,
+      5.599999904632568
+    ],
+    "scale": 56.11111111111111,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.025963874999433756,
+    "prepare_s": 1.1176864159933757
+  },
+  {
+    "id": "178195",
+    "thing_id": "76369",
+    "path": "178195.npz",
+    "category": "5000-19999",
+    "faces": 14334,
+    "role": "main",
+    "source_sha256": "5e90b977a2cafaf89f4bc8f102cf7bb02ec4f945418d9335d61bd6f9227611e2",
+    "sha256": "5e90b977a2cafaf89f4bc8f102cf7bb02ec4f945418d9335d61bd6f9227611e2",
+    "manifest": "eff843efede4466bf71de465b8f07270710401f761d55e410ab4257a4ffe0030",
+    "center": [
+      0.0,
+      0.0,
+      14.25
+    ],
+    "scale": 25.555555555555554,
+    "settings": {
+      "pool": 50000,
+      "queries": 200000,
+      "audit": 10000,
+      "volume": 20000,
+      "data_seed": 42
+    },
+    "sign_audit": {
+      "supervision": {
+        "checked": 200000,
+        "disputed": 0,
+        "corrected": 0
+      },
+      "occupancy": {
+        "checked": 20000,
+        "disputed": 0,
+        "corrected": 0
+      }
+    },
+    "backend": "libigl 2.6.3",
+    "track": "strict_manifold",
+    "sign_backend": "pseudonormal",
+    "body_count": 1,
+    "quality_checks": {
+      "nondegenerate": true,
+      "unique": true,
+      "closed": true,
+      "oriented": true,
+      "manifold": true,
+      "positive": true,
+      "single": true
+    },
+    "status": "accepted",
+    "pool_s": 0.03243887500138953,
+    "prepare_s": 1.3042698329954874
+  }
+]
