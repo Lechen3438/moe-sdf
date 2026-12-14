@@ -1,0 +1,8 @@
+# Second half of the development grid. No additional evaluation designs.
+extends: tuning_distance
+lr: 0.006
+sweep:
+  B0: {lr: [0.008, 0.016]}
+  S1: {lr: [0.008, 0.016]}
+  S3: {lr: [0.008, 0.016]}
+  L3: {lr: [0.008, 0.016]}

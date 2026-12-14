@@ -11,3 +11,9 @@ The experts use surface positions and normals in addition to labeled distances. 
 5. Fit every specified model, arm and seed on all 30 designs. Report the two sets of test results separately. Each arm uses validation only to select a checkpoint from five visits. Do not select between arms with test error.
 
 The primary comparison is **S3 versus B0 in the normal arm** on raw held-out MAE. Secondary comparisons include S1 and L3 against B0, S3 and L3 against S1, and the matched change from distance to normal supervision for each architecture. Pair by source and seed, average within designs and use the same 5,000 within-band bootstrap draws. Include IoU, surface scores, timing and failures. A shared auxiliary loss brings information to both families. The expert models still retain fixed geometric inputs at inference.
+
+## Development amendment before drawing the 30 designs
+
+In the first development grid the **highest** candidate learning rate gave the lowest distance-arm validation MAE for all four architectures. To probe that boundary, extend both arms by the same three rates, 0.006, 0.008 and 0.016. The six-rate grid is final. Keep the original files, seeds, objective and selection rule. Publish all six validation scores per architecture and arm, including poor outcomes. This decision uses the five development files only. The 30 additional designs have yet to be selected.
+
+After fixing the chosen rates, repeat the five-second training control in each arm on the first two new designs in each band with seed 0. Use the selected rate for each method, elapsed-fraction cosine decay, and a separate sequence of results for each budget. These timed outcomes have no role in selection.

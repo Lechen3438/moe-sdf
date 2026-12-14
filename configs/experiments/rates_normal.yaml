@@ -1,0 +1,2 @@
+extends: rates_distance
+weights: [1.0, 0.1, 0.0, 0.01]
