@@ -157,17 +157,17 @@ def frozen_sweep():
     save_json(Path("results/frozen_features.json"), results)
 
 
-def rescore_resolution(shard=0, parts=1, device="cpu", box_only=False):
+def rescore_resolution(shard=0, parts=1, device="cpu", *, protocol="resolution"):
     """Compute surface scores only, leaving all primary meshes and metrics untouched."""
-    protocol = "box_grid" if box_only else "resolution"
-    cfg = config(
-        "configs/experiments/main.yaml"
-        if box_only
-        else "configs/experiments/resolution.yaml"
-    )
+    if protocol not in ("box_grid", "resolution", "normal_resolution"):
+        raise ValueError("Unknown extraction protocol")
+    box_only = protocol == "box_grid"
+    source = "tuned_normal" if protocol == "normal_resolution" else "main"
+    experiment = source if box_only else protocol
+    cfg = config(f"configs/experiments/{experiment}.yaml")
     cfg["device"] = device
     torch.set_num_threads(cfg["threads"])
-    results = dict(config=cfg, source="main", box_padding=0.10, rows=[])
+    results = dict(config=cfg, source=source, box_padding=0.10, rows=[])
     objects = {}
     for i, (key, c, category) in enumerate(jobs(cfg)):
         index = (
@@ -175,7 +175,7 @@ def rescore_resolution(shard=0, parts=1, device="cpu", box_only=False):
         )
         if index % parts != shard:
             continue
-        path = Path("runs/main") / key / "best.pt"
+        path = Path("runs") / source / key / "best.pt"
         model, original = restore(path, device)
         if any(
             original[k] != c[k]
@@ -190,6 +190,8 @@ def rescore_resolution(shard=0, parts=1, device="cpu", box_only=False):
                 "query",
                 "steps",
                 "sampler",
+                "lr",
+                "weights",
             )
         ):
             raise ValueError(f"Mismatched checkpoint for {key}")

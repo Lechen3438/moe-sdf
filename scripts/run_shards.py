@@ -20,7 +20,7 @@ def run(name, workers, parts=None):
         MKL_NUM_THREADS="1",
     )
     base = [sys.executable, "-m", "moe_sdf.cli"]
-    if name in ("resolution", "box-grid"):
+    if name in ("resolution", "box-grid", "normal-resolution"):
         base += [name]
     else:
         base += ["run-matrix", "--config", f"configs/experiments/{name}.yaml"]
@@ -76,6 +76,7 @@ def main():
             "tuned_distance",
             "tuned_normal",
             "resolution",
+            "normal-resolution",
             "box-grid",
         ],
     )

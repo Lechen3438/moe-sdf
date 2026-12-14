@@ -62,6 +62,7 @@ def tuning_table(arms: dict[str, list[dict]]) -> list[dict]:
                         lr=lr,
                         files=len(files),
                         fits=len(fits),
+                        mesh_failed=sum("mesh_failure" in f for f in fits),
                         val_mae=mean,
                         val_mae_sd=sd,
                     )

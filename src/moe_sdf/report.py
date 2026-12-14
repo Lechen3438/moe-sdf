@@ -22,6 +22,7 @@ from .evidence import (
     as_bounded,
     avg,
     comparisons,
+    grid_contrasts,
     grid_summary,
     group,
     inference_summary,
@@ -636,6 +637,7 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             write_csv(root / f"{name}.csv", rows)
     for key, aggregate in (
         ("resolution", grid_summary),
+        ("normal_resolution", grid_summary),
         ("box_grid", grid_summary),
         ("frozen_features", sweep_summary),
     ):
@@ -643,6 +645,8 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         if rows:
             tables[key] = aggregate(rows)
             write_csv(root / f"{key}_summary.csv", tables[key])
+            if key in ("resolution", "normal_resolution"):
+                write_csv(root / f"{key}_paired.csv", grid_contrasts(rows))
     histories = read(root, "training_history")
     if histories and all_rows["matched_time"]:
         tables["learning"] = learning_summary(
@@ -688,7 +692,13 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
                 rows=len(items),
                 extraction_failures=sum("mesh_failure" in r for r in items),
             )
-            for name in ("resolution", "box_grid", "frozen_features", "packed_export")
+            for name in (
+                "resolution",
+                "normal_resolution",
+                "box_grid",
+                "frozen_features",
+                "packed_export",
+            )
             if (items := read(root, name).get("rows"))
         }
         save_json(root / "run_plan.json", plan)
@@ -893,13 +903,13 @@ def export_tables(output, tables, ablation):
                 "",
                 "All 48 cells use five development files and three seeds. The selected rate minimizes the mean validation MAE within its model and supervision arm.",
                 "",
-                "| Supervision | Model | Base rate | Validation MAE ± SD | Selected |",
-                "|---|---|---:|---:|---|",
+                "| Supervision | Model | Base rate | Validation MAE ± SD | Failed extractions | Selected |",
+                "|---|---|---:|---:|---:|---|",
             ]
         )
         for r in tables["tuning"]:
             text.append(
-                f"| {r['arm']} | {r['model']} | {r['lr']:.3f} | {r['val_mae']:.6f} ± {r['val_mae_sd']:.6f} | {'Yes' if r['selected'] else ''} |"
+                f"| {r['arm']} | {r['model']} | {r['lr']:.3f} | {r['val_mae']:.6f} ± {r['val_mae_sd']:.6f} | {r['mesh_failed']} | {'Yes' if r['selected'] else ''} |"
             )
         text.append("")
     if "packed_export" in tables:
@@ -966,16 +976,24 @@ def export_tables(output, tables, ablation):
                 f"| {r['model']} | {r['runs']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['train_s'], 2)} | {fmt(r['packed_bytes'] or r['export_bytes'], 0)} |"
             )
         text.append("")
-    if "resolution" in tables:
+    for key, label in (
+        ("resolution", "Surface resolution on the ten primary designs"),
+        (
+            "normal_resolution",
+            "Surface resolution on the 30 normal-supervision designs",
+        ),
+    ):
+        if key not in tables:
+            continue
         text.extend(
             [
-                "## Surface resolution check",
+                "## " + label,
                 "",
                 "| Model | Field | Grid | Samples per surface | Fits | Failed | Closed | Chamfer | F at 1% |",
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
-        for r in tables["resolution"]:
+        for r in tables[key]:
             text.append(
                 f"| {r['model']} | {r['variant']} | {r['resolution']}³ | {r['samples']} | {r['runs']} | {r['failed']} | {r['closed']} | {fmt(r['chamfer'])} | {fmt(r['f01'], 4)} |"
             )

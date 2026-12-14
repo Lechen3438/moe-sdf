@@ -37,6 +37,7 @@ def main():
         "train",
         "run-matrix",
         "resolution",
+        "normal-resolution",
         "box-grid",
         "benchmark",
         "prepare",
@@ -67,7 +68,7 @@ def main():
             p.add_argument("--model", required=True)
             p.add_argument("--seed", type=int, default=0)
             p.add_argument("--resume", action="store_true")
-        if name in ("resolution", "box-grid", "run-matrix"):
+        if name in ("resolution", "normal-resolution", "box-grid", "run-matrix"):
             p.add_argument("--shard", type=int, default=0)
             p.add_argument("--parts", type=int, default=1)
         if name == "run-matrix":
@@ -233,9 +234,12 @@ def main():
                 field = bound_grid(field, half, radius)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             mesh_from_grid(field, radius).export(args.output)
-        case "resolution" | "box-grid":
+        case "resolution" | "normal-resolution" | "box-grid":
             rescore_resolution(
-                args.shard, args.parts, args.device or "cpu", args.action == "box-grid"
+                args.shard,
+                args.parts,
+                args.device or "cpu",
+                protocol=args.action.replace("-", "_"),
             )
         case "frozen-sweep":
             frozen_sweep()
