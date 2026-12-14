@@ -14,6 +14,7 @@ from moe_sdf.tuning import (
     ARMS,
     FIELDS,
     RATES,
+    design_sensitivity,
     frozen_rates,
     normal_effect,
     tuning_table,
@@ -74,6 +75,24 @@ def test_tuning_rejects_unmatched_seeds_and_test_inputs():
             tuning_table(bad)
     with pytest.raises(ValueError, match="Incomplete"):
         tuning_table({**data, "distance": data["distance"][1:]})
+
+
+def test_development_design_weights_and_omissions():
+    data = make_grid()
+    labels = json.loads(Path("manifests/thingi10k_confirm.json").read_text())[
+        "previous_designs"
+    ]
+    for runs in data.values():
+        for r in runs:
+            if r["config"]["lr"] == RATES[0]:
+                r["val_mae"] = 0.0 if labels[r["id"]] == "11322" else 0.75
+    # File-weighted 0.45 is best; design-weighted 0.5625 is worse than 0.5.
+    tab = design_sensitivity(data, labels)
+    full = [r for r in tab if r["excluded_design"] is None]
+    assert len(tab) == 40 and len(full) == 8
+    assert all(r["frozen_lr"] == 0.001 and r["balanced_lr"] == 0.002 for r in full)
+    assert all(r["frozen_mae"] == pytest.approx(0.5625) for r in full)
+    assert all(r["designs"] == 3 for r in tab if r not in full)
 
 
 def test_normal_contrast_pairs_same_model_within_seed():

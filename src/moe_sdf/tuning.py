@@ -1,6 +1,7 @@
 """Select one learning rate per architecture and supervision protocol on validation."""
 
 import math
+from statistics import mean
 
 from .evidence import comparisons, group, sample_stats
 
@@ -74,6 +75,47 @@ def tuning_table(arms: dict[str, list[dict]]) -> list[dict]:
 
 def frozen_rates(table: list[dict], arm: str) -> dict[str, float]:
     return {r["model"]: r["lr"] for r in table if r["arm"] == arm and r["selected"]}
+
+
+def design_sensitivity(arms, file_design):
+    """Reweight duplicate development files. Never change the frozen settings."""
+    table = tuning_table(arms)
+    output = []
+    for arm in ARMS:
+        selected = frozen_rates(table, arm)
+        for mid, records in group(arms[arm], "model").items():
+            values = {}
+            for lr in RATES:
+                runs = [r for r in records if r["config"]["lr"] == lr]
+                files = group(runs, "id")
+                designs = {}
+                for sid, seeds in files.items():
+                    designs.setdefault(file_design[sid], []).append(
+                        mean(r["val_mae"] for r in seeds)
+                    )
+                values[lr] = {k: mean(v) for k, v in designs.items()}
+            keys = sorted(values[RATES[0]])
+            if len(keys) < 2:
+                raise ValueError("Need at least two development designs")
+            for excluded in [None, *keys]:
+                scores = {
+                    lr: mean(v for key, v in by_design.items() if key != excluded)
+                    for lr, by_design in values.items()
+                }
+                best = min(RATES, key=lambda lr: (scores[lr], lr))
+                output.append(
+                    dict(
+                        arm=arm,
+                        model=mid,
+                        excluded_design=excluded,
+                        designs=len(keys) - int(excluded is not None),
+                        frozen_lr=selected[mid],
+                        balanced_lr=best,
+                        frozen_mae=scores[selected[mid]],
+                        best_mae=scores[best],
+                    )
+                )
+    return output
 
 
 def normal_effect(distance, normal):

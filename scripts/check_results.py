@@ -48,6 +48,7 @@ from moe_sdf.models import model_config
 from moe_sdf.tuning import (
     ARMS,
     TUNED_CONTRASTS,
+    design_sensitivity,
     frozen_rates,
     normal_effect,
     tuning_table,
@@ -373,6 +374,10 @@ def check_tuned(root, history):
             development[arm].extend(rows)
     table = tuning_table(development)
     check_csv(root / "tuning.csv", table)
+    labels = read(Path("manifests/thingi10k_confirm.json"))["previous_designs"]
+    balanced = design_sensitivity(development, labels)
+    check(len(balanced) == 40, "Unexpected design count in the development pool")
+    check_csv(root / "tuning_by_design.csv", balanced)
     shapes = read(Path("manifests/thingi10k_normals.json"))["shapes"]
     for prefix, count, filename in (
         ("tuned", 360, "normal_effect"),

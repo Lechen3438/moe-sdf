@@ -47,7 +47,13 @@ from .evidence import (
     surface_contrasts,
     sweep_summary,
 )
-from .tuning import ARMS, TUNED_CONTRASTS, normal_effect, tuning_table
+from .tuning import (
+    ARMS,
+    TUNED_CONTRASTS,
+    design_sensitivity,
+    normal_effect,
+    tuning_table,
+)
 
 BLUE = "#1d5377"
 TEAL = "#008b81"
@@ -624,10 +630,15 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         )
         write_csv(root / "sensitivity_summary.csv", tables["sensitivity"])
     if all(all_rows[prefix + arm] for prefix in ("tuning_", "rates_") for arm in ARMS):
-        tables["tuning"] = tuning_table(
-            {arm: all_rows["tuning_" + arm] + all_rows["rates_" + arm] for arm in ARMS}
-        )
+        development = {
+            arm: all_rows["tuning_" + arm] + all_rows["rates_" + arm] for arm in ARMS
+        }
+        tables["tuning"] = tuning_table(development)
         write_csv(root / "tuning.csv", tables["tuning"])
+        mapping = read(Path("manifests"), "thingi10k_confirm")["previous_designs"]
+        write_csv(
+            root / "tuning_by_design.csv", design_sensitivity(development, mapping)
+        )
     if all(all_rows["tuned_" + arm] for arm in ARMS):
         tables["normal_effect"] = normal_effect(
             all_rows["tuned_distance"], all_rows["tuned_normal"]
