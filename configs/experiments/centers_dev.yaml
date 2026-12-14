@@ -1,0 +1,5 @@
+# Change only whether the R spatial centers receive gradients.
+extends: tuning_normal
+models: [L4]
+lr: 0.008
+sweep: {}

@@ -178,7 +178,7 @@ def test_gradients_and_cache(tmp_path, mid):
         example("B1")[0].build_cache()
 
 
-@pytest.mark.parametrize("mid", ["L0", "L1", "L1O", "L2", "L2I", "L3"])
+@pytest.mark.parametrize("mid", ["L0", "L1", "L1O", "L2", "L2I", "L3", "L4"])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
 def test_packed_kernel_preserves_finite_map(mid, dtype, tmp_path):
     sizes = []
@@ -365,15 +365,20 @@ def test_packed_reference_matches_direct_values_and_derivatives(mid, tangent):
     torch.testing.assert_close(original, ref(x))
 
 
-def test_landmark_integral_matches_direct_finite_sum():
+@pytest.mark.parametrize("mid", ["L3", "L4"])
+def test_landmark_integral_matches_direct_finite_sum(mid):
     # Construct the original, unshifted features independently. No offsets,
     # query-factor cancellation or cached reductions enter the reference.
-    m, x = example("L3")
+    m, x = example(mid)
     m.tau = 0.61
     x.requires_grad_()
     w, centers = m.omega[:, :-3], m.omega[:, -3:]
     assert (centers.abs() > 0.9).any()
     inverse_density = (((centers.abs() - 0.9).relu() / 0.1).sum(1)).exp()
+    if mid == "L4":
+        with torch.no_grad():
+            m.centers.mul_(0.85)
+        centers = m.centers
 
     def features(content, position):
         v = content / m.tau**0.5
@@ -396,11 +401,38 @@ def test_landmark_integral_matches_direct_finite_sum():
     torch.testing.assert_close(out, ref, atol=1e-10, rtol=1e-8)
     assert meta["denominator"].min() >= 1.0
     variables = (x, m.rho, m.u, m.keys)
+    if mid == "L4":
+        variables += (m.centers,)
     for a, b in zip(
         torch.autograd.grad(ref.sum(), variables),
         torch.autograd.grad(out.sum(), variables),
     ):
         torch.testing.assert_close(a, b, atol=1e-9, rtol=1e-7)
+
+
+def test_moving_centers_receive_gradients_and_survive_both_exports():
+    fixed, x = example("L3")
+    learned, _ = example("L4")
+    x.requires_grad_()
+    torch.testing.assert_close(learned(x), fixed(x), atol=0, rtol=0)
+    before = learned.omega.clone()
+    learned(x).sum().backward()
+    grad = learned.centers.grad
+    assert torch.isfinite(grad).all() and grad.norm() > 0
+    learned.eval().requires_grad_(False)
+    old = FrozenField(learned)
+    first = learned(x)
+    learned.centers.sub_(0.06 * grad.sign())
+    torch.testing.assert_close(learned.omega, before)
+    updated = learned(x)
+    assert not torch.allclose(updated, first)
+    torch.testing.assert_close(old(x), first)
+    for snapshot in (FrozenField(learned), PackedKernel(learned)):
+        assert snapshot.fingerprint != old.fingerprint
+        torch.testing.assert_close(snapshot(x), updated, atol=1e-9, rtol=1e-7)
+        torch.testing.assert_close(
+            gradient(snapshot(x), x), gradient(learned(x), x), atol=1e-9, rtol=1e-7
+        )
 
 
 def test_landmarks_determinism_fixed_size_and_bandwidth():

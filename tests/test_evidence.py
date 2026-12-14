@@ -10,6 +10,7 @@ from moe_sdf.evidence import (
     as_bounded,
     check_curve,
     contrast,
+    grid_contrasts,
     learning_summary,
     selection_tables,
     summary,
@@ -78,6 +79,37 @@ def test_projection_does_not_borrow_raw_mesh_metrics():
     assert contrast([r], "A", "A", "mae", "effect")["delta"] == pytest.approx(-0.01)
     assert contrast([r], "A", "A", "chamfer", "effect") is None
     assert contrast([r], "A", "A", "closed_rate", "effect")["delta"] == -1
+
+
+def test_grid_changes_keep_failed_objects_in_closure_only():
+    rows = []
+    for sid in ("thin", "thick"):
+        info = dict(id=sid, seed=0, category="band", model="S3", resolution=64)
+        raw = dict(info, variant="bounded")
+        if sid == "thin":
+            raw["mesh_failure"] = "no crossing"
+        else:
+            raw.update(closed=True, chamfer=0.25, f01=0.75, oriented=0.9)
+        rows.extend(
+            [
+                raw,
+                dict(
+                    info,
+                    variant="box_grid",
+                    closed=True,
+                    chamfer=0.1,
+                    f01=0.9,
+                    oriented=0.85,
+                ),
+            ]
+        )
+    results = {r["metric"]: r for r in grid_contrasts(rows)}
+    assert results["closed_rate"]["shapes"] == 2
+    assert results["closed_rate"]["delta"] == 0.5
+    assert results["chamfer"]["pairs"] == 1
+    assert results["chamfer"]["delta"] == pytest.approx(-0.15)
+    assert results["f01"]["delta"] == pytest.approx(0.15)
+    assert results["oriented"]["delta"] == pytest.approx(-0.05)
 
 
 def test_validation_selection_cannot_use_test_results():

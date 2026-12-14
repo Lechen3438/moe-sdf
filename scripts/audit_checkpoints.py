@@ -142,6 +142,7 @@ def main():
     if not args.study:
         for name in ("box_grid", "resolution"):
             audit_extractions(name, history["main"]["runs"])
+        audit_extractions("normal_resolution", history["tuned_normal"]["runs"])
         save_json(Path("results/training_history.json"), history)
 
 

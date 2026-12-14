@@ -18,6 +18,7 @@ from moe_sdf.evidence import (
     as_bounded,
     check_curve,
     comparisons,
+    grid_contrasts,
     grid_summary,
     group,
     inference_summary,
@@ -488,17 +489,28 @@ def check_frozen(root, main):
         sum("mesh_failure" in r for r in boxes),
         "failed",
     )
-    grids = read(root / "resolution.json")["rows"]
-    check_csv(root / "resolution_summary.csv", grid_summary(grids))
+    for name, count, source in (
+        ("resolution", 250, "main"),
+        ("normal_resolution", 600, "tuned_normal"),
+    ):
+        check_grids(root, name, count, source)
+
+
+def check_grids(root, name, count, source):
+    data = read(root / f"{name}.json")
+    check(data["source"] == source, "Incorrect source of frozen meshes")
+    grids = data["rows"]
+    check_csv(root / f"{name}_summary.csv", grid_summary(grids))
+    check_csv(root / f"{name}_paired.csv", grid_contrasts(grids))
     check(
         len(grids)
         == len({(r["key"], r["resolution"], r["variant"]) for r in grids})
-        == 250,
+        == count,
         "Missing resolution cells",
     )
     by_field = group(grids, "key")
     expected_keys = {
-        key for key, _, _ in jobs(config("configs/experiments/resolution.yaml"))
+        key for key, _, _ in jobs(config(f"configs/experiments/{name}.yaml"))
     }
     check(set(by_field) == expected_keys, "Wrong models in resolution comparison")
     for key, rows in by_field.items():
@@ -514,6 +526,7 @@ def check_frozen(root, main):
             and all(r["samples"] == 100000 for r in rows),
             f"Wrong grid settings for {key}",
         )
+    print(f"{name:18} {len(grids)} extraction records")
 
 
 def check_benchmarks(root):

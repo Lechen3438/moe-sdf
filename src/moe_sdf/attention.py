@@ -50,13 +50,23 @@ def project(v: Tensor, omega: Tensor) -> Tensor:
     )
 
 
+def projection_rows(model):
+    """Resolve optional learned centers for both query evaluation and export."""
+    centers = getattr(model, "centers", None)
+    if centers is None:
+        return model.omega
+    return torch.cat((model.omega[:, :-3], centers), dim=1)
+
+
 def key_terms(model):
     v = model.keys / math.sqrt(model.tau)
     if model.feature_type == "landmark":
-        content, centers = model.omega[:, :-3], model.omega[:, -3:]
+        content, initial = model.omega[:, :-3], model.omega[:, -3:]
+        centers = getattr(model, "centers", initial)
         # Integrate the product of two spatial Gaussians. Fold the center-only
         # query term and inverse sampling density into the cached key features.
-        log_inverse_density = (centers.abs() - 0.9).clamp_min(0).sum(1) / 0.1
+        # Keep the original quadrature weights fixed when adapting the centers.
+        log_inverse_density = (initial.abs() - 0.9).clamp_min(0).sum(1) / 0.1
         spatial = (model.p[:, None] - centers).square().sum(-1) + centers.square().sum(
             1
         )
@@ -97,7 +107,7 @@ def query_terms(model, x, offset):
     if getattr(model, "feature_type", "iid") == "landmark":
         # Terms shared by every column of a query cancel in the normalized ratio.
         v = torch.cat((v, 2 * x / model.ell.square()), 1)
-        logits = v @ model.omega.T + offset
+        logits = v @ projection_rows(model).T + offset
         return normalize_query(logits, model.training)
     if model.ell is not None:
         if not getattr(model, "per_expert_gate", False):
@@ -181,7 +191,7 @@ class FrozenField(nn.Module):
         )
         for name, v in [
             ("ell", ell_snapshot),
-            ("omega", source.omega),
+            ("omega", projection_rows(source)),
             ("table", table),
             ("offset", offset),
         ]:
@@ -223,7 +233,7 @@ def pack_kernel(source):
     values = (table[:, 1:] / mass[:, None]).contiguous()
     # Fold the query's content and spatial scales into the projection matrix.
     # Query-only normalizers cancel over feature rows.
-    projection = source.omega.clone()
+    projection = projection_rows(source).clone()
     d = source.keys.size(1)
     projection[:, :d] /= math.sqrt(source.tau)
     if source.ell is not None:

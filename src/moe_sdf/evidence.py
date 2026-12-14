@@ -595,6 +595,33 @@ def grid_summary(rows):
     return out
 
 
+def grid_contrasts(rows):
+    """Compare sampling grids on matched fields. Keep failed extractions in closure."""
+    plans = (
+        ("raw_256", "raw_64"),
+        ("box_grid_64", "bounded_64"),
+        ("box_grid_64", "bounded_256"),
+        ("box_grid_64", "raw_64"),
+    )
+    output = []
+    for field, items in group(rows, "model").items():
+        labeled = [
+            dict(
+                row,
+                dataset="grid",
+                status="complete",
+                model=f"{row['variant']}_{row['resolution']}",
+            )
+            for row in items
+        ]
+        for left, right in plans:
+            for metric in ("chamfer", "f01", "oriented", "closed_rate"):
+                result = contrast(labeled, left, right, metric)
+                if result is not None:
+                    output.append(dict(field=field, **result))
+    return output
+
+
 def inference_summary(rows, *, ranked=False):
     """Select the columns shared between the timing ledger and each CSV."""
     fields = [

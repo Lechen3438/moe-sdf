@@ -1,8 +1,12 @@
 """Controls for development-only selection, matched budgets and sample independence."""
 
+import json
+from collections import Counter
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
+import yaml
 
 from moe_sdf.config import config
 from moe_sdf.matrix import jobs
@@ -93,3 +97,69 @@ def test_normal_contrast_pairs_same_model_within_seed():
         assert r["model"].split("@")[0] == r["reference"].split("@")[0]
         assert r["pairs"] == 3
         assert r["delta"] == pytest.approx(-0.3)
+
+
+def test_new_designs_and_matched_supervision_schedules():
+    original = json.loads(Path("manifests/thingi10k_replication.json").read_text())
+    prior = dict(original["previous_designs"])
+    prior.update({r["id"]: r["thing_id"] for r in original["shapes"]})
+    cohort = json.loads(Path("manifests/thingi10k_normals.json").read_text())
+    shapes = cohort["shapes"]
+    ids = [r["id"] for r in shapes]
+    assert cohort["previous_designs"] == prior and len(prior) == 85
+    assert len(ids) == len(set(ids)) == len({r["thing_id"] for r in shapes}) == 30
+    assert set(prior).isdisjoint(ids)
+    assert set(prior.values()).isdisjoint(r["thing_id"] for r in shapes)
+    assert list(Counter(r["category"] for r in shapes).values()) == [6] * 5
+    for prefix in ("tuned", "clock"):
+        first = [sid for i, sid in enumerate(ids) if i % 6 < 2]
+        timed = prefix == "clock"
+        expected_ids = first if timed else ids
+        pairs = {}
+        for arm in ARMS:
+            c = config(f"configs/experiments/{prefix}_{arm}.yaml")
+            assert c["seeds"] == ([0] if timed else [0, 1, 2])
+            assert c["steps"] == (4000 if timed else 1000)
+            assert c["seconds"] == (5 if timed else None)
+            if timed:
+                assert c["lr_schedule"] == "elapsed"
+            tasks = list(jobs(c))
+            assert len(tasks) == (40 if timed else 360)
+            assert {run["id"] for _, run, _ in tasks} == set(expected_ids)
+            for key, run, _ in tasks:
+                assert run["lr"] == c["model_lrs"][run["model"]]
+                assert run["weights"] == [1, 0.1, 0, 0.01 if arm == "normal" else 0]
+                pairs.setdefault(key, []).append(
+                    {
+                        k: v
+                        for k, v in run.items()
+                        if k not in ("weights", "model_lrs", "lr")
+                    }
+                )
+        assert all(
+            len(values) == 2 and values[0] == values[1] for values in pairs.values()
+        )
+
+
+@pytest.mark.parametrize(
+    "updates,message",
+    [
+        (dict(model_lrs={}), "fixed learning rate"),
+        (dict(model_lrs={"S1": 0.001, "B0": 0.0}), "fixed learning rate"),
+        (dict(model_lrs={"S1": True, "B0": 0.006}), "fixed learning rate"),
+        (dict(model_lrs={"S1": float("inf"), "B0": 0.006}), "fixed learning rate"),
+        (
+            dict(model_lrs={"S1": 0.008, "B0": 0.006}, sweep={"S1": {"lr": [0.01]}}),
+            "fixed learning rate",
+        ),
+        (dict(weights=[0, 0, 0, 0]), "loss weights"),
+        (dict(weights=[1, 0.1, 0, -0.1]), "loss weights"),
+        (dict(weights=[1, 0.1, 0, float("nan")]), "loss weights"),
+        (dict(weights=[1, 0, 0, 0.01], eik_points=0), "positive probe counts"),
+    ],
+)
+def test_invalid_tuning_and_supervision(tmp_path, updates, message):
+    path = tmp_path / "invalid.yaml"
+    path.write_text(yaml.safe_dump(dict(models=["B0", "S1"], **updates)))
+    with pytest.raises(ValueError, match=message):
+        config(path)

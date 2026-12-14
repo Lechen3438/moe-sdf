@@ -75,6 +75,7 @@ def main():
             "rates_normal",
             "tuned_distance",
             "tuned_normal",
+            "centers_dev",
             "resolution",
             "normal-resolution",
             "box-grid",

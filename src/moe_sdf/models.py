@@ -127,6 +127,9 @@ class MoE(Field):
                     c["rank"], d + spatial_dim, c["projection"], self.feature_type
                 ),
             )
+            if c.get("model") == "L4":
+                # Learn only the positions, with exactly the same starting field as L3.
+                self.centers = nn.Parameter(self.omega[:, -3:].clone().contiguous())
         self.invalidate_cache()
 
     @property
@@ -284,7 +287,7 @@ def model_config(c):
         cfg["feature_type"] = "orf"
     if name == "L2I":
         cfg["feature_type"] = "iid"
-    if name == "L3":
+    if name in ("L3", "L4"):
         cfg["feature_type"] = "landmark"
     return cfg
 
@@ -315,6 +318,7 @@ def make(c, p=None, n=None):
         "L1O",
         "L2I",
         "L3",
+        "L4",
     )
     if name not in valid:
         raise ValueError(f"Unknown model ID: {name}")
