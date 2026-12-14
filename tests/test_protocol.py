@@ -43,6 +43,19 @@ def test_confirmation_roles_groups_and_subset():
     assert len(list(jobs(config("configs/experiments/main.yaml")))) == 1800
 
 
+def test_replication_excludes_both_previous_cohorts():
+    rep = json.loads(Path("manifests/thingi10k_replication.json").read_text())
+    main = json.loads(Path("manifests/thingi10k_confirm.json").read_text())
+    expected = dict(main["previous_designs"])
+    expected.update({r["id"]: r["thing_id"] for r in main["shapes"]})
+    assert rep["previous_designs"] == expected
+    items = rep["shapes"]
+    assert len(items) == len({r["thing_id"] for r in items}) == 20
+    assert not set(expected.values()) & {r["thing_id"] for r in items}
+    assert list(Counter(r["category"] for r in items).values()) == [4] * 5
+    assert len(list(jobs(config("configs/experiments/replication.yaml")))) == 360
+
+
 def test_logged_settings_and_seed_match():
     c = config("configs/experiments/main.yaml")
     by_model = {}
@@ -203,3 +216,23 @@ def test_dry_run_preserves_public_artifacts(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Preserving incompatible"):
         run(path)
     assert result.read_text() == "published"
+    path.write_text("models: [B0]\nshapes: [missing]\n")
+    with pytest.raises(ValueError, match="No jobs"):
+        run(path)
+    assert result.read_text() == "published"
+
+
+def test_rotating_time_budget_preserves_exact_pairs():
+    c = config("configs/experiments/matched_time.yaml")
+    cells = list(jobs(c))
+    n = len(c["models"])
+    assert len(cells) == n * 10 and n == 8
+    assert [cfg["model"] for _, cfg, _ in cells[::n]][:n] == c["models"]
+    keys = {key for key, _, _ in cells}
+    prior = {
+        k
+        for name in ("main", "controls")
+        for k, _, _ in jobs(config(f"configs/experiments/{name}.yaml"))
+    }
+    assert len(keys) == len(cells) and keys <= prior
+    assert all(cfg["seconds"] == 5 and cfg["seed"] == 0 for _, cfg, _ in cells)

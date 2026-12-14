@@ -26,7 +26,7 @@ def inference_model(model):
     return model
 
 
-def compare_features(model, x, feature_types, ranks, projections):
+def compare_features(model, x, feature_types, ranks, projections, *, gradients=None):
     """Hold one learned S1 field fixed. Change only the finite feature map."""
     if model.training or any(p.requires_grad for p in model.parameters()):
         raise ValueError("Freeze the field before comparing features")
@@ -48,6 +48,8 @@ def compare_features(model, x, feature_types, ranks, projections):
                     hot = FrozenField(model)
                     fast = hot(x)
                     dg, fg = gradient(direct, x), gradient(fast, x)
+                    if gradients is not None:
+                        gradients.append((dg.detach(), fg.detach()))
                     den = aux["denominator"].detach()
                     with torch.no_grad():
                         rows.append(
@@ -79,6 +81,35 @@ def compare_features(model, x, feature_types, ranks, projections):
     return rows
 
 
+def rounding_audit(single, double):
+    """Locate FP32 disagreements and compare both paths to direct FP64."""
+    exact, cached = single
+    reference, cached64 = double
+    tol = dict(atol=1e-5, rtol=1e-4)
+    mismatch = ~torch.isclose(exact, cached, **tol)
+    audit = dict(
+        direct_misses_vs_fp64=int(
+            (~torch.isclose(exact.double(), reference, **tol)).sum()
+        ),
+        cache_misses_vs_fp64=int(
+            (~torch.isclose(cached.double(), reference, **tol)).sum()
+        ),
+    )
+    if mismatch.any():
+        audit["fp32_disagreements"] = [
+            dict(
+                index=i,
+                axis=j,
+                direct=float(exact[i, j]),
+                cache=float(cached[i, j]),
+                direct64=float(reference[i, j]),
+                cache64=float(cached64[i, j]),
+            )
+            for i, j in torch.nonzero(mismatch).tolist()
+        ]
+    return audit
+
+
 def frozen_sweep():
     torch.set_num_threads(1)
     params = dict(
@@ -100,11 +131,17 @@ def frozen_sweep():
         valid = a["x"][a["split"] == 1]
         idx = np.linspace(0, len(valid) - 1, results["queries"], dtype=int)
         x = torch.from_numpy(valid[idx]).requires_grad_()
-        fp32 = compare_features(model, x, **params)
+        grads32, grads64 = [], []
+        fp32 = compare_features(model, x, gradients=grads32, **params)
         fp64 = compare_features(
-            model.double(), x.detach().double().requires_grad_(), **params
+            model.double(),
+            x.detach().double().requires_grad_(),
+            gradients=grads64,
+            **params,
         )
-        for row, precise in zip(fp32, fp64, strict=True):
+        for row, precise, single, double in zip(
+            fp32, fp64, grads32, grads64, strict=True
+        ):
             results["rows"].append(
                 dict(
                     id=c["id"],
@@ -113,6 +150,7 @@ def frozen_sweep():
                     **row,
                     fp64_value_max=precise["cache_max"],
                     fp64_grad_max=precise["cache_grad_max"],
+                    **rounding_audit(single, double),
                 )
             )
         print(key, len(results["rows"]), flush=True)

@@ -39,6 +39,38 @@ SUBSET_CONTRASTS = (
     ("L1", "L0"),
     ("L3", "P1"),
 )
+CONTROL_CONTRASTS = (
+    ("SFix", "S0"),
+    ("S1", "SFix"),
+    ("S1", "SNoPlane"),
+    ("S3", "S2"),
+    ("S3", "S1"),
+    ("S3", "B0"),
+)
+REPLICATION_CONTRASTS = (
+    ("S3", "S2"),
+    ("S3", "S1"),
+    ("S2", "S1"),
+    ("S1", "B0"),
+    ("S3", "B0"),
+    ("L3", "B0"),
+    ("L3", "L2"),
+    ("L3", "S1"),
+)
+TIME_CONTRASTS = (
+    ("BM", "B0"),
+    ("SF", "B0"),
+    ("S1", "B0"),
+    ("S2", "B0"),
+    ("S3", "B0"),
+    ("S3", "S1"),
+    ("S3", "S2"),
+    ("S1", "SF"),
+    ("L3", "L2"),
+    ("L3", "B0"),
+    ("L3", "S1"),
+    ("L3", "S3"),
+)
 
 
 def group(rows, field):
@@ -46,6 +78,69 @@ def group(rows, field):
     for row in rows:
         groups[row[field]].append(row)
     return dict(groups)
+
+
+def check_curve(row: dict, curve: list[dict]) -> None:
+    """Reconstruct validation-only checkpoint selection and threshold time."""
+    if not curve or any(
+        a["step"] >= b["step"] or a["seconds"] >= b["seconds"]
+        for a, b in zip(curve, curve[1:])
+    ):
+        raise ValueError(f"Missing or out-of-order history for {row['key']}")
+    if any(
+        r["step"] <= 0
+        or r["seconds"] <= 0
+        or r["mae"] < 0
+        or not np.isfinite([r["seconds"], r["mae"], r["loss"]]).all()
+        for r in curve
+    ):
+        raise ValueError(f"Invalid history for {row['key']}")
+    best = min(curve, key=lambda r: r["mae"])
+    crossed = next(
+        (r["seconds"] for r in curve if r["mae"] <= row["config"]["threshold"]), None
+    )
+    if (
+        best["step"] != row["best_step"]
+        or best["mae"] != row["val_mae"]
+        or curve[-1]["step"] != row["steps"]
+        or curve[-1]["seconds"] != row["train_s"]
+        or crossed != row["threshold_s"]
+    ):
+        raise ValueError(
+            f"Validation record differs from the fitted result for {row['key']}"
+        )
+
+
+def learning_summary(primary, elapsed, history, controls=()):
+    """Restrict both training curves to the very same seed-0 objects and models."""
+    keys = {r["key"] for r in elapsed if r["status"] == "complete"}
+    output = []
+    for name, source in (("main", primary + list(controls)), ("matched_time", elapsed)):
+        data = [r for r in source if r["key"] in keys and r["status"] == "complete"]
+        if {r["key"] for r in data} != keys or len(data) != len(keys):
+            raise ValueError(f"Unmatched training schedules for {name}")
+        for model, runs in group(data, "model").items():
+            visits = defaultdict(list)
+            for run in runs:
+                study = "controls" if name == "main" and model == "S3" else name
+                curve = history[study]["runs"][run["key"]]["curve"]
+                check_curve(run, curve)
+                for i, r in enumerate(curve, 1):
+                    visits[i].append(r)
+            for i, items in visits.items():
+                output.append(
+                    dict(
+                        study=name,
+                        model=model,
+                        visit=i,
+                        fits=len(items),
+                        mean_step=avg(items, "step"),
+                        mean_seconds=avg(items, "seconds"),
+                        val_mae=avg(items, "mae"),
+                        ell=avg(items, "ell"),
+                    )
+                )
+    return output
 
 
 def avg(rows, key):
@@ -81,7 +176,7 @@ def as_bounded(row):
 
 
 def surface_success(row):
-    return int("mesh_failure" not in row and row.get("closed", False))
+    return int("mesh_failure" not in row and bool(row.get("closed")))
 
 
 def sample_stats(rows, key):
@@ -162,8 +257,8 @@ def summary(rows, category=False, extended=False):
     return output
 
 
-def matched_deltas(rows, left, right, metric, variant="raw"):
-    """Match both sides on (source, file, training seed) before averaging seeds."""
+def matched_fits(rows, left, right):
+    """Pair successful fits on source, file and training seed."""
     models = {left: {}, right: {}}
     for r in rows:
         if r["status"] != "complete" or r["model"] not in models:
@@ -175,12 +270,18 @@ def matched_deltas(rows, left, right, metric, variant="raw"):
             )
         models[r["model"]][key] = r
     first, second = models[left], models[right]
-    paired = defaultdict(list)
     for key in sorted(first.keys() & second.keys()):
         a, b = first[key], second[key]
         for field in ("category", "split", "manifest_sha256", "source_sha256"):
             if a.get(field) != b.get(field):
                 raise ValueError(f"Incompatible {field} for {key}")
+        yield a, b
+
+
+def matched_deltas(rows, left, right, metric, variant="raw"):
+    """Intersect available scores within each seed before averaging seeds."""
+    paired = defaultdict(list)
+    for a, b in matched_fits(rows, left, right):
         if variant in ("bounded", "effect"):
             a = as_bounded(a)
         if variant == "bounded":
@@ -190,7 +291,7 @@ def matched_deltas(rows, left, right, metric, variant="raw"):
         else:
             va, vb = a.get(metric), b.get(metric)
         if va is not None and vb is not None:
-            paired[(key[0], key[1], a["category"])].append(float(va) - float(vb))
+            paired[(a["dataset"], a["id"], a["category"])].append(float(va) - float(vb))
     return paired
 
 
@@ -260,6 +361,77 @@ def subset_rows(main, extra):
     """Use the same units on both sides of the conditional-model comparison."""
     chosen = {(r["dataset"], r["id"], r["seed"]) for r in extra}
     return [r for r in main if (r["dataset"], r["id"], r["seed"]) in chosen] + extra
+
+
+def validation_selection(rows):
+    """Retain one exact model per seed, charging both fits. Ties go to S1."""
+    selected = []
+    for shared, local in matched_fits(rows, "S1", "S2"):
+        a, b = shared.get("val_mae"), local.get("val_mae")
+        if a is None or b is None or not np.isfinite([a, b]).all():
+            raise ValueError(f"Missing or invalid validation metric for {shared['id']}")
+        winner = shared if a <= b else local
+        record = {
+            field: winner.get(field)
+            for field in (
+                "dataset",
+                "id",
+                "category",
+                "seed",
+                "split",
+                "manifest_sha256",
+                "source_sha256",
+                "mae",
+                "iou",
+                "chamfer",
+                "f01",
+                "closed",
+                "packed_bytes",
+            )
+        }
+        record.update(
+            model="Select",
+            status="complete",
+            chosen_model=winner["model"],
+            chosen_fit=winner["key"],
+            validation_s1=a,
+            validation_s2=b,
+            train_s=shared["train_s"] + local["train_s"],
+            steps=shared["steps"] + local["steps"],
+        )
+        selected.append(record)
+    return selected
+
+
+def selection_tables(rows):
+    """Keep primary and replication estimates separate, even for the same policy."""
+    selected, estimates, paired = [], [], []
+    for dataset, cohort in group(rows, "dataset").items():
+        choices = validation_selection(cohort)
+        if not choices:
+            continue
+        selected.extend(choices)
+        mean = dict(
+            dataset=dataset,
+            designs=len(group(choices, "id")),
+            decisions=len(choices),
+            selected_s1=sum(r["chosen_model"] == "S1" for r in choices),
+            selected_s2=sum(r["chosen_model"] == "S2" for r in choices),
+            mesh_failed=sum(r["chamfer"] is None for r in choices),
+            closed=sum(surface_success(r) for r in choices),
+        )
+        for key in ("mae", "iou", "chamfer", "f01", "train_s", "steps", "packed_bytes"):
+            mean[key], mean[key + "_sd"] = sample_stats(choices, key)
+        estimates.append(mean)
+        results = comparisons(
+            cohort + choices, [("Select", "S1"), ("Select", "S2")], projected=False
+        )
+        paired.extend(dict(dataset=dataset, **r) for r in results)
+    return dict(
+        validation_selection=selected,
+        selection_summary=estimates,
+        selection_paired=paired,
+    )
 
 
 def routing_summary(rows):
@@ -346,6 +518,9 @@ def sweep_summary(rows):
                 row[metric] = max(r[metric] for r in cell)
             row["min_den"] = min(r["den_min"] for r in cell)
             row["grad_misses"] = sum(r["grad_misses"] for r in cell)
+            for metric in ("direct_misses_vs_fp64", "cache_misses_vs_fp64"):
+                if all(metric in r for r in cell):
+                    row[metric] = sum(r[metric] for r in cell)
             out.append(row)
     return out
 
@@ -360,6 +535,37 @@ def scale_summary(dev, sweep):
         for row in summary(items):
             out.append(dict(k=k, **row))
     return out
+
+
+def anchor_tables(primary, extra):
+    """Compare the same ten primary designs at three expert counts."""
+    runs = subset_rows(primary, extra)
+    labeled = [
+        dict(r, model=f"{r['model']}@{r['config']['k']}")
+        for r in runs
+        if r["model"] in ("S1", "L3")
+    ]
+    by_k = [(f"L3@{k}", f"S1@{k}") for k in (64, 128, 512)]
+    across_k = [(f"{m}@{k}", f"{m}@64") for m in ("S1", "L3") for k in (128, 512)]
+    return dict(
+        higher_k_summary=summary(labeled, extended=True),
+        higher_k_paired=comparisons(labeled, by_k + across_k, projected=False),
+    )
+
+
+def rank_tables(higher, extra):
+    """Compare capacity at K=512, keeping the original S1 and L3@128 controls."""
+    labeled = [
+        dict(r, model="S1" if r["model"] == "S1" else f"L3-R{r['config']['rank']}")
+        for r in higher + extra
+        if r["config"]["k"] == 512
+    ]
+    pairs = [(f"L3-R{rank}", "S1") for rank in (128, 256, 512)]
+    pairs += [(f"L3-R{rank}", "L3-R128") for rank in (256, 512)]
+    return dict(
+        rank_budget_summary=summary(labeled, extended=True),
+        rank_budget_paired=comparisons(labeled, pairs, projected=False),
+    )
 
 
 def grid_summary(rows):

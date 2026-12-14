@@ -1,0 +1,5 @@
+extends: inference
+models: [S1, L3]
+k: 512
+counts: [512]
+rank: 256

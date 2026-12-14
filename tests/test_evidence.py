@@ -2,11 +2,19 @@
 
 import pytest
 import torch
-from moe_sdf.diagnostics import compare_features
-from moe_sdf.evidence import as_bounded, contrast, summary
 
 from moe_sdf.benchmark import batch_query, crossover
 from moe_sdf.config import config
+from moe_sdf.diagnostics import compare_features, rounding_audit
+from moe_sdf.evidence import (
+    as_bounded,
+    check_curve,
+    contrast,
+    learning_summary,
+    selection_tables,
+    summary,
+    validation_selection,
+)
 from moe_sdf.models import make
 from moe_sdf.training import elapsed_update
 
@@ -70,6 +78,91 @@ def test_projection_does_not_borrow_raw_mesh_metrics():
     assert contrast([r], "A", "A", "mae", "effect")["delta"] == pytest.approx(-0.01)
     assert contrast([r], "A", "A", "chamfer", "effect") is None
     assert contrast([r], "A", "A", "closed_rate", "effect")["delta"] == -1
+
+
+def test_validation_selection_cannot_use_test_results():
+    rows = [
+        dict(row(m, "1", seed, test), train_s=3 + seed, steps=25, val_mae=val)
+        for seed, m, val, test in (
+            (0, "S2", 0.2, 0.1),
+            (0, "S1", 0.2, 0.7),
+            (1, "S1", 0.5, 0.3),
+            (1, "S2", 0.4, 0.6),
+            (2, "S2", 0.0, 0.0),
+        )
+    ]
+    choices = validation_selection(rows)
+    assert [r["chosen_model"] for r in choices] == ["S1", "S2"]
+    assert [r["mae"] for r in choices] == [0.7, 0.6]
+    assert [r["train_s"] for r in choices] == [6, 8]
+    assert [r["steps"] for r in choices] == [50, 50]
+    reversed_error = validation_selection(
+        [dict(r, mae=1 - r["mae"]) for r in rows[::-1]]
+    )
+    assert [r["chosen_fit"] for r in reversed_error] == [
+        r["chosen_fit"] for r in choices
+    ]
+    separate = [dict(r, dataset="new", mae=r["mae"] * 2) for r in rows]
+    tables = selection_tables(rows + separate)
+    assert [r["mae"] for r in tables["selection_summary"]] == pytest.approx([0.65, 1.3])
+    assert all(r["pairs"] == 2 for r in tables["selection_paired"])
+    rows[1]["val_mae"] = float("nan")
+    with pytest.raises(ValueError, match="validation"):
+        validation_selection(rows)
+
+
+def test_historical_comparison_matches_seeds_before_averaging():
+    from moe_sdf.report import paired
+
+    rows = [
+        row("S1", "1", 0, 100.0),
+        row("S1", "1", 1, 4.0),
+        row("B0", "1", 1, 1.0),
+        row("B0", "1", 2, 400.0),
+    ]
+    assert paired(rows)[0]["delta"] == 3.0
+
+
+def test_curve_checks_selection_ties_and_thresholds():
+    example = dict(
+        row("S1", "1", 0, 0.005),
+        config=dict(threshold=0.02),
+        train_s=2,
+        steps=6,
+        best_step=3,
+        threshold_s=1,
+        val_mae=0.02,
+    )
+    curve = [
+        dict(step=3, seconds=1, mae=0.02, loss=0.02, ell=0.2),
+        dict(step=6, seconds=2, mae=0.02, loss=0.02, ell=0.21),
+    ]
+    check_curve(example, curve)
+    with pytest.raises(ValueError, match="out-of-order"):
+        check_curve(example, curve[::-1])
+    with pytest.raises(ValueError, match="Validation record"):
+        check_curve(dict(example, best_step=6), curve)
+    with pytest.raises(ValueError, match="Validation record"):
+        check_curve(dict(example, threshold_s=2), curve)
+    history = {
+        s: {"runs": {example["key"]: {"curve": curve}}}
+        for s in ("main", "matched_time")
+    }
+    results = learning_summary(
+        [example, dict(example, key="unrelated")], [example], history
+    )
+    assert len(results) == 4 and all(r["fits"] == 1 for r in results)
+    with pytest.raises(ValueError, match="Unmatched"):
+        learning_summary([], [example], history)
+
+
+def test_rounding_diagnostics_keep_the_actual_miss():
+    a, b = torch.tensor([[8.0e-6]]), torch.tensor([[-8.0e-6]])
+    c = torch.zeros_like(a, dtype=torch.double)
+    info = rounding_audit((a, b), (c, c))
+    assert len(info["fp32_disagreements"]) == 1
+    assert info["direct_misses_vs_fp64"] == info["cache_misses_vs_fp64"] == 0
+    assert info["fp32_disagreements"][0]["direct"] == float(a[0, 0])
 
 
 def test_elapsed_scheduler_honors_groups():

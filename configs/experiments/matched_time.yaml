@@ -5,4 +5,4 @@ steps: 4000
 validate: 800
 lr_schedule: elapsed
 seeds: [0]
-models: [B0, BM, S1, S2, L2, L3]
+models: [B0, BM, SF, S1, S2, S3, L2, L3]

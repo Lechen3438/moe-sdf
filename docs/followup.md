@@ -23,3 +23,7 @@ Before fitting the three additional controls, freeze a new [replication configur
 The main follow-up contrast is **S3 minus S2 in raw test MAE**. Other comparisons ask whether S3 improves on S1, whether the validation choice helps against each constituent, whether the exact and cached methods improve on B0, and whether L3 improves on L2. Report raw occupancy IoU, successful mesh scores and closure as secondary checks. Use the same 1,000-update budget, three training seeds and within-band design bootstrap. Keep the new sample separate. Report the outcome even if the changes do not help.
 
 This document fixes the analysis for the follow-up. The original 50-design observations motivated the questions. A separate sample reduces the risk of fitting an explanation to a single unusual design. It does not establish performance on other source collections.
+
+## Separate exploratory capacity check
+
+The 512-anchor experiment revealed a distance gap between the rank-128 cache and exact attention on the initial **ten-design subset**. This subsequent check varies only the rank of L3 at 512 anchors, adding ranks 256 and 512 with all three seeds. Rank 256 uses less frozen storage than packed S1. Rank 512 has a similar storage budget. Each new timing run repeats its own packed S1 comparator. Do not use results across ranks as evidence for constant query cost with respect to K. The fixed-rank scan tests that claim. The 20 replication designs play no part in this capacity check.

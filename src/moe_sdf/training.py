@@ -90,7 +90,7 @@ def gradient(y, x, graph=False):
     return torch.autograd.grad(y.sum(), x, create_graph=graph)[0]
 
 
-def loss(model, x, y, p, n, c, rng):
+def loss(model, x, y, p, n, c, rng, surface_rng=None):
     sdf, eik, surf, normal = c["weights"]
 
     def draw(count):
@@ -105,7 +105,12 @@ def loss(model, x, y, p, n, c, rng):
             value + eik * (gradient(model(z), z, True).norm(dim=1) - 1).square().mean()
         )
     if surf or normal:
-        i = torch.randint(len(p), (c["eik_points"],), generator=rng, device=x.device)
+        # Auxiliary supervision must not change any subsequent SDF or Eikonal draw.
+        if surface_rng is None:
+            raise ValueError("Surface supervision needs its own random generator")
+        i = torch.randint(
+            len(p), (c["eik_points"],), generator=surface_rng, device=x.device
+        )
         z = p[i].requires_grad_(True)
         out = model(z)
         value = value + surf * out.abs().mean()
@@ -161,6 +166,11 @@ def fit(c: dict, directory: Path, resume=True):
         device
     )
     rng = torch.Generator(device=device).manual_seed(c["seed"] + 1000)
+    surface_rng = (
+        torch.Generator(device=device).manual_seed(c["seed"] + 2000)
+        if any(c["weights"][2:])
+        else None
+    )
     x, y, p, n = [torch.from_numpy(a[k]).to(device) for k in ("x", "y", "p", "n")]
     train, val = [torch.from_numpy(a["split"] == i).to(device) for i in (0, 1)]
     vx, vy = x[val], y[val]
@@ -204,6 +214,10 @@ def fit(c: dict, directory: Path, resume=True):
         optimizer.load_state_dict(state["optimizer"])
         schedule.load_state_dict(state["scheduler"])
         rng.set_state(state["rng"])
+        if surface_rng is not None:
+            if "surface_rng" not in state:
+                raise ValueError("Missing the auxiliary surface sampling state")
+            surface_rng.set_state(state["surface_rng"])
         torch.set_rng_state(state["cpu_rng"])
         curve = state["curve"]
         step, elapsed, best_mae = state["step"], state["elapsed"], state["best_mae"]
@@ -233,7 +247,7 @@ def fit(c: dict, directory: Path, resume=True):
         if by_time:
             elapsed_update(optimizer, c, elapsed)
         optimizer.zero_grad(set_to_none=True)
-        value = loss(model, x, y, p, n, c, rng)
+        value = loss(model, x, y, p, n, c, rng, surface_rng)
         value.backward()
         torch.nn.utils.clip_grad_norm_(
             model.parameters(), float("inf"), error_if_nonfinite=True
@@ -293,6 +307,11 @@ def fit(c: dict, directory: Path, resume=True):
                 optimizer=optimizer.state_dict(),
                 scheduler=schedule.state_dict(),
                 rng=rng.get_state(),
+                **(
+                    {"surface_rng": surface_rng.get_state()}
+                    if surface_rng is not None
+                    else {}
+                ),
                 cpu_rng=torch.get_rng_state(),
                 elapsed=elapsed,
                 curve=curve,

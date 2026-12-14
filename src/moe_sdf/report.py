@@ -13,16 +13,24 @@ import matplotlib.pyplot as plt
 
 from .data import save_json
 from .evidence import (
+    CONTRASTS,
+    CONTROL_CONTRASTS,
+    REPLICATION_CONTRASTS,
     SUBSET_CONTRASTS,
+    TIME_CONTRASTS,
+    anchor_tables,
     as_bounded,
     avg,
     comparisons,
     grid_summary,
     group,
-    matched_deltas,
+    learning_summary,
+    matched_fits,
+    rank_tables,
     routing_summary,
     sampler_summary,
     scale_summary,
+    selection_tables,
     subset_rows,
     summary,
     sweep_summary,
@@ -68,12 +76,16 @@ def paired(rows):
         for mid, runs in by_model.items():
             if mid == "B0" or "B0" not in by_model:
                 continue
-            matched = matched_deltas(items, mid, "B0", "mae")
-            # Keep the legacy bootstrap order when all recorded seeds match.
+            matched = {}
+            for a, b in matched_fits(items, mid, "B0"):
+                if a.get("mae") is not None and b.get("mae") is not None:
+                    matched.setdefault(a["id"], []).append((a["mae"], b["mae"]))
+            # Preserve the archived operation and object order on the common seeds.
             diffs = [
-                np.mean(matched[(ds, sid, group_rows[0]["category"])])
-                for sid, group_rows in group(runs, "id").items()
-                if (ds, sid, group_rows[0]["category"]) in matched
+                np.mean([a for a, _ in matched[sid]])
+                - np.mean([b for _, b in matched[sid]])
+                for sid in group(runs, "id")
+                if sid in matched
             ]
             if not diffs:
                 continue
@@ -469,6 +481,8 @@ def converged_plots(conv_rows, multi_rows, folder):
 
 STUDIES = [
     ("main", "Independent designs at 1,000 updates"),
+    ("controls", "Follow-up controls on the 50 primary designs"),
+    ("replication", "Replication on 20 new designs"),
     ("subset", "Conditional experts and controls on the same ten designs"),
     ("matched_time", "Five-second fits on the ten-design subset"),
     ("kernel_dev", "Feature selection on the five development objects"),
@@ -481,6 +495,14 @@ STUDIES = [
     ("smoke", "Analytic controls"),
 ]
 
+PAIRS = {
+    "main": CONTRASTS,
+    "matched_time": TIME_CONTRASTS,
+    "controls": CONTROL_CONTRASTS,
+    "replication": REPLICATION_CONTRASTS,
+    "subset": SUBSET_CONTRASTS,
+}
+
 
 def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     from .figures import design_plot, plot_study
@@ -492,6 +514,7 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         "ablation",
         "dev_scale",
         "higher_k",
+        "rank_budget",
     ]
     data = {name: read(root, name) for name in names}
     all_rows = {name: d.get("runs", []) for name, d in data.items()}
@@ -503,24 +526,26 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             continue
         if name == "subset":
             runs = subset_rows(primary, runs)
-        table = summary(
-            runs, extended=name in ("main", "kernel_dev", "matched_time", "subset")
-        )
+        table = summary(runs, extended=name in PAIRS or name == "kernel_dev")
         tables[name] = table
         write_csv(root / f"{name}_summary.csv", table)
         if name in ("reduced", "converged_multi"):
             completed = [r for r in runs if r["status"] == "complete"]
             file = "paired.csv" if name == "reduced" else "converged_paired.csv"
             write_csv(root / file, paired(completed))
-        if name in ("subset", "main", "matched_time"):
-            comparison = (
-                comparisons(runs, SUBSET_CONTRASTS)
-                if name == "subset"
-                else comparisons(runs)
+        if name in PAIRS:
+            comparison = comparisons(
+                subset_rows(primary, runs) if name == "controls" else runs,
+                PAIRS[name],
+                projected=name in ("main", "subset", "matched_time"),
             )
             tables[name + "_paired"] = comparison
             write_csv(root / f"{name}_paired.csv", comparison)
     if primary:
+        selection = selection_tables(primary + all_rows["replication"])
+        for name, table in selection.items():
+            write_csv(root / f"{name}.csv", table)
+        tables.update(selection)
         tables.update(
             bounded=summary([as_bounded(r) for r in primary], extended=True),
             main_by_category=summary(primary, category=True, extended=True),
@@ -561,20 +586,12 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         tables["scale"] = scale_summary(all_rows["kernel_dev"], all_rows["dev_scale"])
         write_csv(root / "dev_scale_summary.csv", tables["scale"])
     if all_rows["higher_k"]:
-        extra = subset_rows(primary, all_rows["higher_k"])
-        labeled = [
-            dict(r, model=f"{r['model']}@{r['config']['k']}")
-            for r in extra
-            if r["model"] in ("S1", "L3")
-        ]
-        tables["higher_k"] = summary(labeled, extended=True)
-        by_k = [(f"L3@{k}", f"S1@{k}") for k in (64, 128, 512)]
-        across_k = [(f"{m}@{k}", f"{m}@64") for m in ("S1", "L3") for k in (128, 512)]
-        tables["higher_k_paired"] = comparisons(
-            labeled, by_k + across_k, projected=False
-        )
-        write_csv(root / "higher_k_summary.csv", tables["higher_k"])
-        write_csv(root / "higher_k_paired.csv", tables["higher_k_paired"])
+        extra = anchor_tables(primary, all_rows["higher_k"])
+        if all_rows["rank_budget"]:
+            extra.update(rank_tables(all_rows["higher_k"], all_rows["rank_budget"]))
+        for name, rows in extra.items():
+            tables[name.removesuffix("_summary")] = rows
+            write_csv(root / f"{name}.csv", rows)
     for key, aggregate in (
         ("resolution", grid_summary),
         ("box_grid", grid_summary),
@@ -584,8 +601,48 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         if rows:
             tables[key] = aggregate(rows)
             write_csv(root / f"{key}_summary.csv", tables[key])
+    histories = read(root, "training_history")
+    if histories and all_rows["matched_time"]:
+        tables["learning"] = learning_summary(
+            primary, all_rows["matched_time"], histories, all_rows["controls"]
+        )
+        write_csv(root / "learning.csv", tables["learning"])
     timings = read(root, "inference")
     dense = read(root, "dense_inference")
+    capacities = [read(root, f"rank{rank}") for rank in (256, 512)]
+    if timings and all(capacities):
+        timings_by_rank = [
+            dict(rank=study["config"]["rank"], **row)
+            for study in (timings, *capacities)
+            for row in study["rows"]
+            if row["k"] == 512 and row["model"] in ("S1", "L3")
+        ]
+        tables["capacity_timings"] = timings_by_rank
+        write_csv(
+            root / "rank_inference.csv",
+            [
+                {
+                    k: row.get(k)
+                    for k in (
+                        "rank",
+                        "k",
+                        "model",
+                        "batch",
+                        "gradient",
+                        "median_s",
+                        "p95_s",
+                        "points_s",
+                        "build_s",
+                        "load_s",
+                        "hot_bytes",
+                        "speedup",
+                        "break_even_batches",
+                        "error",
+                    )
+                }
+                for row in timings_by_rank
+            ],
+        )
     if timings:
         tables["timings"] = timings["rows"] + dense.get("rows", [])
         write_csv(
@@ -630,6 +687,11 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     export_tables(output, tables, all_rows["ablation"])
     if primary:
         plan = ledger(data, all_rows, timings, dense)
+        for bench in capacities:
+            if bench:
+                plan["timing_rows"][f"rank{bench['config']['rank']}"] = len(
+                    bench["rows"]
+                )
         plan["frozen_evaluations"] = {
             name: dict(
                 rows=len(items),
@@ -743,6 +805,20 @@ def export_tables(output, tables, ablation):
                     "",
                 ]
             )
+        if name == "controls":
+            text.extend(
+                [
+                    "The three new controls share the primary budget. Their contrasts reuse the corresponding original S0, S1 and S2 fits.",
+                    "",
+                ]
+            )
+        if name == "replication":
+            text.extend(
+                [
+                    "The separate replication excludes all preceding design IDs. These estimates are never pooled with the first 50.",
+                    "",
+                ]
+            )
         if name == "converged_multi":
             text.extend(
                 [
@@ -762,7 +838,7 @@ def export_tables(output, tables, ablation):
                 f"{fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['f01'], 4)} | {fmt(r['parameters'], 0)} | {fmt(r['train_s'], 2)} |"
             )
         text.append("")
-        if name == "main":
+        if name in PAIRS:
             text.extend(
                 [
                     "### Paired changes in raw MAE",
@@ -773,11 +849,27 @@ def export_tables(output, tables, ablation):
                     "|---|---|---:|---:|---:|---:|---:|",
                 ]
             )
-            for r in tables.get("main_paired", []):
+            for r in tables.get(name + "_paired", []):
                 if r["variant"] == "raw" and r["metric"] == "mae":
                     text.append(
                         f"| {r['model']} | {r['reference']} | {r['pairs']} | {r['shapes']} | {r['delta']:+.6f} | [{r['low']:+.6f}, {r['high']:+.6f}] | {r['wins']} / {r['ties']} / {r['losses']} |"
                     )
+            text.append("")
+        if name == "replication" and tables.get("selection_summary"):
+            text.extend(
+                [
+                    "### Validation choice between two fitted models",
+                    "",
+                    "For each seed, keep the lower validation MAE of S1 or S2 and evaluate that checkpoint. Training time sums both fits. This exploratory rule is separate from the single-fit comparisons.",
+                    "",
+                    "| Designs | Chose S1 / S2 | Test MAE ± SD | IoU | Chamfer | Closed | Train s |",
+                    "|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for r in tables["selection_summary"]:
+                text.append(
+                    f"| {r['designs']} | {r['selected_s1']} / {r['selected_s2']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {r['closed']} / {r['decisions']} | {fmt(r['train_s'], 2)} |"
+                )
             text.append("")
     if "box_grid" in tables:
         text.extend(
@@ -809,6 +901,22 @@ def export_tables(output, tables, ablation):
         for r in tables["higher_k"]:
             text.append(
                 f"| {r['model']} | {r['runs']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['train_s'], 2)} | {fmt(r['state_bytes'], 0)} | {fmt(r['packed_bytes'] or r['export_bytes'], 0)} |"
+            )
+        text.append("")
+    if "rank_budget" in tables:
+        text.extend(
+            [
+                "## Larger feature maps at 512 anchors",
+                "",
+                "Here the suffix after L3 is the feature rank. S1 uses exact softmax. Each row has the same ten designs and three seeds. Each new rank has its own training runs. The separate timing study repeats the S1 reference alongside each rank.",
+                "",
+                "| Model | Fits | MAE ± SD | IoU | Chamfer | Train s | Hot state (B) |",
+                "|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["rank_budget"]:
+            text.append(
+                f"| {r['model']} | {r['runs']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['train_s'], 2)} | {fmt(r['packed_bytes'] or r['export_bytes'], 0)} |"
             )
         text.append("")
     if "resolution" in tables:

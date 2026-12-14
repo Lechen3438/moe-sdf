@@ -264,7 +264,15 @@ def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True)
     return meta
 
 
-def prepare(dataset, root, manifest, config, strict: bool = True):
+def prepare(
+    dataset,
+    root,
+    manifest,
+    config,
+    strict: bool = True,
+    *,
+    results_root=Path("results"),
+):
     if dataset == "synthetic":
         entries = [
             dict(id=s, role="dev", category="analytic") for s in ["sphere", "box"]
@@ -284,6 +292,6 @@ def prepare(dataset, root, manifest, config, strict: bool = True):
             row = dict(item, status="failed", error=str(exc))
         print(item["id"], row["status"], row.get("error", ""), flush=True)
         audit.append(row)
-        save_json(Path("results") / f"{dataset}_audit.json", audit)
+        save_json(results_root / f"{dataset}_audit.json", audit)
     if any(r["status"] == "failed" for r in audit):
         raise ValueError("Check audit for rejected shapes before running the matrix.")

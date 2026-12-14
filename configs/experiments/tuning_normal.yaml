@@ -1,0 +1,3 @@
+# All methods receive the same 64 additional oriented surface samples per step.
+extends: tuning_distance
+weights: [1.0, 0.1, 0.0, 0.01]

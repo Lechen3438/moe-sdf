@@ -17,7 +17,16 @@ GOLD = "#BF571F"
 MUTE = "#536A79"
 PALE = "#DDE7EB"
 VIOLET = "#784A93"
-FAMILY = {"B0": INK, "BM": MUTE, "S1": BLUE, "S2": VIOLET, "L2": GOLD, "L3": TEAL}
+FAMILY = {
+    "B0": INK,
+    "BM": MUTE,
+    "S1": BLUE,
+    "S2": VIOLET,
+    "S3": "#BB425A",
+    "SF": "#798D38",
+    "L2": GOLD,
+    "L3": TEAL,
+}
 NAMES = {
     "B0": "Regular MLP",
     "BM": "Matched MLP",
@@ -475,6 +484,122 @@ def tradeoff_plot(tables, path):
         common_key(fig, handles, len(handles), 0.98)
 
 
+def replication_plot(tables, path):
+    """Show every planned replication contrast on a common, signed scale."""
+    comparisons = [
+        ("S3", "S2", "Initialization"),
+        ("S3", "S1", "Independent scales"),
+        ("S2", "S1", "Spacing initialization"),
+        ("S1", "B0", "Exact field"),
+        ("S3", "B0", "Equal start"),
+        ("L3", "B0", "Cached field"),
+        ("L3", "L2", "Cache design"),
+        ("L3", "S1", "Finite features"),
+        ("Select", "S1", "Two fits"),
+        ("Select", "S2", "Two fits"),
+    ]
+    cohorts = ("thingi10k_confirm", "thingi10k_replication")
+    panels = (
+        tables["main_paired"] + tables["controls_paired"],
+        tables["replication_paired"],
+    )
+    intervals = []
+    for ds, pairs in zip(cohorts, panels):
+        policy = [r for r in tables["selection_paired"] if r["dataset"] == ds]
+        intervals.append(
+            {
+                (r["model"], r["reference"]): r
+                for r in pairs + policy
+                if r["variant"] == "raw" and r["metric"] == "mae"
+            }
+        )
+    pairs = [
+        (a, b, s)
+        for a, b, s in comparisons
+        if all((a, b) in panel for panel in intervals)
+    ]
+    if not pairs:
+        return
+    with sheet(path, 1, 2, (10.7, 4.5), sharex=True, sharey=True) as (fig, axes):
+        fig.subplots_adjust(wspace=0.16, left=0.35, right=0.98, top=0.86, bottom=0.14)
+        y = np.arange(len(pairs))[::-1]
+        axes[0].set_yticks(y, [f"{s}     {a} − {b}" for a, b, s in pairs])
+        for ax, index, title, col in zip(
+            axes, intervals, ("Initial 50 designs", "20 new designs"), (BLUE, TEAL)
+        ):
+            tidy(ax, title, True)
+            ax.set_xlabel("MAE difference × 1,000")
+            ax.axvline(0, color=INK, lw=1)
+            for j, (a, b, _) in zip(y, pairs):
+                if a == "Select":
+                    ax.axhspan(j - 0.5, j + 0.5, color="#F2F5F8", zorder=-3)
+                r = index[a, b]
+                ax.plot(
+                    [r["low"] * 1000, r["high"] * 1000],
+                    [j, j],
+                    color=col,
+                    solid_capstyle="round",
+                    lw=2,
+                )
+                ax.scatter(
+                    r["delta"] * 1000,
+                    j,
+                    marker="D" if a == "Select" else "o",
+                    zorder=3,
+                    color=col,
+                    edgecolor="white",
+                    s=44,
+                    lw=0.85,
+                )
+            ax.set_ylim(-0.6, len(pairs) - 0.4)
+            ax.margins(x=0.08)
+
+
+def learning_plot(rows, path):
+    """Compare validation histories at matched update counts and elapsed time."""
+    panels = (("B0", "BM", "SF", "S1"), ("S1", "S2", "S3", "L2", "L3"))
+    with sheet(path, 2, 2, (10.5, 6.0), sharey="row") as (fig, axes):
+        fig.subplots_adjust(hspace=0.5, wspace=0.15, top=0.89)
+        for i, (model_ids, title) in enumerate(
+            zip(panels, ("Regular and exact fields", "Gates and caches"))
+        ):
+            for j, (study, column, xlabel) in enumerate(
+                (
+                    ("main", "mean_step", "Optimizer updates"),
+                    ("matched_time", "mean_seconds", "Elapsed training time (s)"),
+                )
+            ):
+                ax = axes[2 * i + j]
+                tidy(ax, title + ("  ·  fixed steps" if j == 0 else "  ·  fixed time"))
+                for mid, marker in zip(model_ids, ("o-", "s--", "D-", "^-", "x--")):
+                    cell = [
+                        v for v in rows if v["study"] == study and v["model"] == mid
+                    ]
+                    if not cell:
+                        continue
+                    ax.plot(
+                        [x[column] for x in cell],
+                        [x["val_mae"] * 1000 for x in cell],
+                        marker,
+                        c=color(mid),
+                        ms=4,
+                        lw=1.7,
+                        label=mid,
+                    )
+                ax.set_xlabel(xlabel)
+                if j == 0:
+                    ax.set_ylabel("Validation MAE × 1,000")
+                    ax.set_xticks([200, 400, 600, 800, 1000])
+                else:
+                    ax.legend(
+                        frameon=False,
+                        ncol=3,
+                        fontsize=8.1,
+                        columnspacing=1.4,
+                        handlelength=1.75,
+                    )
+
+
 def plot_study(tables, folder):
     if "bounded" in tables:
         headline(tables, folder / "quality.png")
@@ -484,6 +609,18 @@ def plot_study(tables, folder):
         feature_plot(tables["frozen_features"], folder / "kernel.png")
     if "scale" in tables:
         scale_plot(tables["scale"], folder / "anchor_count.png")
+    if tables.get("learning"):
+        learning_plot(tables["learning"], folder / "training.png")
+    if all(
+        k in tables
+        for k in (
+            "main_paired",
+            "controls_paired",
+            "replication_paired",
+            "selection_paired",
+        )
+    ):
+        replication_plot(tables, folder / "replication.png")
     if "timings" in tables:
         timing_plot(tables["timings"], folder / "inference.png")
         if "main" in tables:

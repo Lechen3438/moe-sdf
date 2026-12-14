@@ -133,7 +133,7 @@ def load_case(rows, sid):
     return cells, raw, gt
 
 
-def render_case(rows, sid, dest):
+def render_case(rows, sid, dest, *, gate_comparison=False):
     cells, _, gt = load_case(rows, sid)
     frame, order = camera(gt)
     points, truth, ref_norm = grade_slice(gt, sid, order)
@@ -145,12 +145,14 @@ def render_case(rows, sid, dest):
         ("L3", "Landmarks"),
         ("L3", "With box bound"),
     ]
+    if gate_comparison:
+        lineup[3:] = [("S2", "Local start"), ("S3", "Equal start"), ("L3", "Landmarks")]
     cases = []
     for i, (model, title) in enumerate(lineup):
         if not i:
             cases.append((gt, truth, ref_norm, None))
             continue
-        bounded = i == len(lineup) - 1
+        bounded = not gate_comparison and i == len(lineup) - 1
         row = cells[model]
         folder = Path(row["output"])
         m, _ = restore(folder / "best.pt")
@@ -251,9 +253,11 @@ def render_case(rows, sid, dest):
                 ax.text(
                     0.06, 0.82, "Test MAE × 1,000", size=9.5, weight="bold", color=INK
                 )
-                for ix, (label, cell) in enumerate(
-                    zip(["B0", "S1", "L2", "L3", "L3 + box"], cases[1:])
-                ):
+                names = [
+                    name if title != "With box bound" else name + " + box"
+                    for name, title in lineup[1:]
+                ]
+                for ix, (label, cell) in enumerate(zip(names, cases[1:])):
                     ax.text(0.06, 0.65 - 0.13 * ix, label, size=9.1, color=MUTE)
                     ax.text(
                         0.9,
@@ -369,6 +373,15 @@ def render_examples(rows, root, folder):
     results = {}
     for name, sid in choices.items():
         results[name] = render_case(rows, sid, folder / f"example_{name}.png")
+    controls = root / "controls.json"
+    if controls.exists():
+        extra = json.loads(controls.read_text())["runs"]
+        results["initialization"] = render_case(
+            rows + extra,
+            "113342",
+            folder / "example_initialization.png",
+            gate_comparison=True,
+        )
     render_anchors(rows, choices["detailed"], folder / "coverage.png")
     resolution = root / "resolution.json"
     if resolution.exists():
@@ -378,7 +391,7 @@ def render_examples(rows, root, folder):
     save_json(
         root / "field_examples.json",
         dict(
-            rule="First design in the smallest and largest face-count bands, plus the largest seed-mean L3 test MAE.",
+            rule="First design in the smallest and largest face-count bands, the largest seed-mean L3 test MAE and the case that motivated the initial-scale comparison.",
             examples=results,
         ),
     )

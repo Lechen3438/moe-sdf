@@ -7,10 +7,26 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from moe_sdf.evidence import as_bounded, comparisons, group, summary
-
 from moe_sdf.config import config
 from moe_sdf.data import digest
+from moe_sdf.evidence import (
+    CONTROL_CONTRASTS,
+    REPLICATION_CONTRASTS,
+    SUBSET_CONTRASTS,
+    TIME_CONTRASTS,
+    anchor_tables,
+    as_bounded,
+    check_curve,
+    comparisons,
+    grid_summary,
+    group,
+    learning_summary,
+    rank_tables,
+    selection_tables,
+    subset_rows,
+    summary,
+    sweep_summary,
+)
 from moe_sdf.matrix import jobs
 from moe_sdf.models import model_config
 
@@ -134,37 +150,47 @@ def check_csv(path, expected):
     for i, (row, truth) in enumerate(zip(rows, expected, strict=True)):
         for key, value in truth.items():
             got = row[key]
-            if isinstance(value, (int, float)):
+            if isinstance(value, bool):
+                match = got == str(value)
+            elif isinstance(value, (int, float)):
                 match = math.isclose(float(got), value, abs_tol=1e-12, rel_tol=1e-10)
             else:
                 match = got == ("" if value is None else value)
             check(match, f"Stale {path}, row {i + 2}, field {key}")
 
 
-def check_main(root):
-    doc = read(Path("manifests/thingi10k_confirm.json"))
+def check_cohort(root, dataset, per_band):
+    manifest = Path(f"manifests/{dataset}.json")
+    doc = read(manifest)
     items = doc["shapes"]
     bands = Counter(s["category"] for s in items)
     ids = {r["thing_id"] for r in items}
     check(
-        len(ids) == len(items) == 50
+        len(ids) == len(items) == 5 * per_band
         and len(bands) == 5
-        and set(bands.values()) == {10},
-        "The confirmation sample must have ten distinct designs per band",
+        and set(bands.values()) == {per_band}
+        and len({r["source_sha256"] for r in items}) == len(items),
+        f"Expected {per_band} distinct designs per band in {dataset}",
     )
     check(
         not set(doc["previous_designs"].values()) & ids,
         "A previous design entered the confirmation cohort",
     )
-    audit = read(root / "thingi10k_confirm_audit.json")
+    audit = read(root / f"{dataset}_audit.json")
+    hashes = {s["id"]: s["source_sha256"] for s in items}
     check(
-        len(audit) == 50 and {a["id"] for a in audit} == {r["id"] for r in items},
+        len(audit) == len(items) and {a["id"] for a in audit} == set(hashes),
         "Audit cohort mismatch",
     )
     settings = config("configs/experiments/main.yaml")["data"]
+    sha = digest(manifest)
     for a in audit:
         check(
-            a["status"] == "accepted" and all(a["quality_checks"].values()),
+            a["status"] == "accepted"
+            and all(a["quality_checks"].values())
+            and a["sha256"] == hashes[a["id"]]
+            and a["manifest"] == sha
+            and a["settings"] == settings,
             "Invalid shape " + a["id"],
         )
         for key, count in (
@@ -175,6 +201,11 @@ def check_main(root):
                 a["sign_audit"][key]["checked"] == count,
                 "Incomplete sign audit for " + a["id"],
             )
+    return doc
+
+
+def check_main(root):
+    check_cohort(root, "thingi10k_confirm", 10)
     rows = verify_matrix(root, "main")
     check_csv(root / "main_summary.csv", summary(rows, extended=True))
     check_csv(
@@ -184,15 +215,99 @@ def check_main(root):
     return rows
 
 
+def verify_history(name, history, rows):
+    records = history[name]["runs"]
+    check(
+        set(records) == {r["key"] for r in rows},
+        "Missing checkpoint records for " + name,
+    )
+    for row in rows:
+        key = row["key"]
+        record = records[key]
+        check(
+            record["source"] in history[name]["sources"],
+            "Missing environment for " + key,
+        )
+        for field in ("best_sha256", "restart_sha256", "source"):
+            code = record[field]
+            check(
+                len(code) == 64 and all(ch in "0123456789abcdef" for ch in code),
+                f"Missing {field} for {key}",
+            )
+        check_curve(row, record["curve"])
+
+
 def check_secondary(root, main):
-    for name in ("kernel_dev", "dev_scale", "higher_k", "subset", "matched_time"):
+    history = read(root / "training_history.json")
+    verify_history("main", history, main)
+    rep = check_cohort(root, "thingi10k_replication", 4)
+    original = read(Path("manifests/thingi10k_confirm.json"))
+    previous = dict(original["previous_designs"])
+    previous.update({s["id"]: s["thing_id"] for s in original["shapes"]})
+    check(
+        previous == rep["previous_designs"], "Incomplete exclusion list for replication"
+    )
+    higher, controls = [], []
+    for name in (
+        "kernel_dev",
+        "dev_scale",
+        "higher_k",
+        "rank_budget",
+        "subset",
+        "controls",
+        "matched_time",
+        "replication",
+    ):
         rows = verify_matrix(root, name)
+        verify_history(name, history, rows)
+        if name in ("kernel_dev", "controls", "replication", "subset", "matched_time"):
+            base = subset_rows(main, rows) if name == "subset" else rows
+            check_csv(root / f"{name}_summary.csv", summary(base, extended=True))
+        if name == "controls":
+            controls = rows
+            check_csv(
+                root / "controls_paired.csv",
+                comparisons(main + rows, CONTROL_CONTRASTS, projected=False),
+            )
+        if name == "replication":
+            check_csv(
+                root / "replication_paired.csv",
+                comparisons(rows, REPLICATION_CONTRASTS, projected=False),
+            )
+            tables = selection_tables(main + rows)
+            check(
+                [r["decisions"] for r in tables["selection_summary"]] == [150, 60],
+                "Incomplete validation choices",
+            )
+            for table, values in tables.items():
+                check_csv(root / f"{table}.csv", values)
+        if name == "subset":
+            check_csv(root / "subset_paired.csv", comparisons(base, SUBSET_CONTRASTS))
+        if name == "matched_time":
+            check_csv(
+                root / "matched_time_paired.csv", comparisons(rows, TIME_CONTRASTS)
+            )
+            check_csv(
+                root / "learning.csv", learning_summary(main, rows, history, controls)
+            )
         if name == "higher_k":
+            higher = rows
+            for table, values in anchor_tables(main, rows).items():
+                check_csv(root / f"{table}.csv", values)
             cells = [r for r in main + rows if r["model"] == "L3"]
             check(
                 len({r["export_bytes"] for r in cells}) == 1,
                 "L3 export size changed with K",
             )
+        if name == "rank_budget":
+            tables = rank_tables(higher, rows)
+            check(
+                len(tables["rank_budget_summary"]) == 4
+                and all(r["runs"] == 30 for r in tables["rank_budget_summary"]),
+                "Missing rank-budget cells",
+            )
+            for table, values in tables.items():
+                check_csv(root / f"{table}.csv", values)
     frozen = read(root / "frozen_features.json")["rows"]
     check(
         len(frozen)
@@ -207,6 +322,10 @@ def check_secondary(root, main):
     )
     for r in frozen:
         check(
+            len(r.get("fp32_disagreements", [])) == r["grad_misses"],
+            "Unexplained FP32 disagreement",
+        )
+        check(
             r["fp64_value_max"] < 1e-9 and r["fp64_grad_max"] < 1e-9,
             "Double precision cache discrepancy",
         )
@@ -215,6 +334,17 @@ def check_secondary(root, main):
             "Invalid denominators in the frozen sweep",
         )
     print("Frozen controls  ", len(frozen), "rows")
+    verified = read(root / "verification.json")["numerical_audit"]
+    check(
+        sum(r["grad_misses"] for r in frozen)
+        == verified["fp32_components_outside_tolerance"]
+        and all(
+            sum(r[k] for r in frozen) == count
+            for k, count in verified["against_direct_fp64"].items()
+        ),
+        "Stale rounding audit",
+    )
+    check_csv(root / "frozen_features_summary.csv", sweep_summary(frozen))
     boxes = read(root / "box_grid.json")["rows"]
     check(
         len(boxes) == len(main)
@@ -225,6 +355,7 @@ def check_secondary(root, main):
         all(r["samples"] == 10000 and r["resolution"] == 64 for r in boxes),
         "Unexpected box-grid settings",
     )
+    check_csv(root / "box_grid_summary.csv", grid_summary(boxes))
     print(
         "Padded grid      ",
         len(boxes),
@@ -233,21 +364,38 @@ def check_secondary(root, main):
         "failed",
     )
     grids = read(root / "resolution.json")["rows"]
+    check_csv(root / "resolution_summary.csv", grid_summary(grids))
     check(
         len(grids)
         == len({(r["key"], r["resolution"], r["variant"]) for r in grids})
         == 250,
         "Missing resolution cells",
     )
-    for key, rows in group(grids, "key").items():
+    by_field = group(grids, "key")
+    expected_keys = {
+        key for key, _, _ in jobs(config("configs/experiments/resolution.yaml"))
+    }
+    check(set(by_field) == expected_keys, "Wrong models in resolution comparison")
+    for key, rows in by_field.items():
         check(
-            {r["resolution"] for r in rows} == {64, 256}
+            {(r["resolution"], r["variant"]) for r in rows}
+            == {
+                (64, "raw"),
+                (64, "bounded"),
+                (64, "box_grid"),
+                (256, "raw"),
+                (256, "bounded"),
+            }
             and all(r["samples"] == 100000 for r in rows),
             f"Wrong grid settings for {key}",
         )
-    for name in ("inference", "dense_inference"):
+    for name in ("inference", "dense_inference", "rank256", "rank512"):
         bench = read(root / f"{name}.json")
         c = bench["config"]
+        check(
+            c == config(f"configs/experiments/{name}.yaml"),
+            "Timing configuration changed",
+        )
         target = {
             (m, k, b, g)
             for m in c["models"]
@@ -265,7 +413,7 @@ def check_secondary(root, main):
             all("error" not in r and r["median_s"] > 0 for r in bench["rows"]),
             "Unsuccessful timing in " + name,
         )
-        for m in ("L2", "L3"):
+        for m in set(c["models"]) & {"L2", "L3"}:
             check(
                 len({r["hot_bytes"] for r in bench["rows"] if r["model"] == m}) == 1,
                 "Export size changed with K",

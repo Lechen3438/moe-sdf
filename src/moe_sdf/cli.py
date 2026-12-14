@@ -123,9 +123,15 @@ def main():
                 strict=bool(c.get("strict_mesh", True)),
             )
         case "smoke":
-            prepare("synthetic", None, None, c["data"])
-            rows = run(args.config, device=args.device)
-            if any(
+            folder = Path("output") / "smoke"
+            prepare("synthetic", None, None, c["data"], results_root=folder)
+            rows = run(
+                args.config,
+                device=args.device,
+                results_root=folder,
+                runs_root=folder / "runs",
+            )
+            if not rows or any(
                 r["status"] != "complete"
                 or (
                     r["model"] == "B0"
@@ -138,9 +144,7 @@ def main():
             from .report import export_tables, write_csv
 
             table = summary(rows)
-            write_csv(Path("results") / f"{Path(args.config).stem}_summary.csv", table)
-            folder = Path("output") / "smoke"
-            folder.mkdir(parents=True, exist_ok=True)
+            write_csv(folder / f"{Path(args.config).stem}_summary.csv", table)
             export_tables(folder, {"smoke": table}, [])
         case "train":
             c.update(

@@ -18,12 +18,19 @@ def jobs(c):
             if dataset == "synthetic"
             else json.loads(Path(f"manifests/{dataset}.json").read_text())["shapes"]
         )
+        order = 0
         for shape in shapes:
             sid = shape["id"]
             if shape["role"] != c["role"] or (c["shapes"] and sid not in c["shapes"]):
                 continue
             for seed in c["seeds"]:
-                for model in c["models"]:
+                models = c["models"]
+                if c.get("lr_schedule") == "elapsed":
+                    # Rotate the first model on consecutive objects to spread clock drift.
+                    start = order % len(models)
+                    models = models[start:] + models[:start]
+                    order += 1
+                for model in models:
                     base = dict(c, id=sid, model=model, dataset=dataset, seed=seed)
                     key = f"{dataset}-{sid}-{model}-{seed}"
                     yield key, model_config(base), shape["category"]
@@ -37,12 +44,21 @@ def jobs(c):
                                 )
 
 
-def run(path, dry=False, shard=0, parts=1, device=None):
+def run(
+    path,
+    dry=False,
+    shard=0,
+    parts=1,
+    device=None,
+    *,
+    results_root=Path("results"),
+    runs_root=Path("runs"),
+):
     c = config(path)
     if device:
         c["device"] = device
     name = Path(path).stem
-    root = Path("results") / name
+    root = results_root / name
     manifests = {
         d: digest(Path(f"manifests/{d}.json")) if d != "synthetic" else "analytic-v1"
         for d in c["datasets"]
@@ -61,7 +77,7 @@ def run(path, dry=False, shard=0, parts=1, device=None):
         index = objects.setdefault((cfg["dataset"], cfg["id"]), len(objects))
         if index % parts != shard:
             continue
-        directory = Path("runs") / name / key
+        directory = runs_root / name / key
         record = directory / "metrics.json"
         row = dict(
             key=key,
@@ -112,6 +128,10 @@ def run(path, dry=False, shard=0, parts=1, device=None):
         print(key, row["status"], row.get("error", ""), flush=True)
         plan.append(row)
     if parts == 1:
+        if not dry and not plan:
+            raise ValueError(
+                "No jobs matched the manifest and model filters. Existing results are preserved."
+            )
         suffix = ".plan.json" if dry else ".json"
         save_json(root.with_suffix(suffix), dict(blocked=blocked, config=c, runs=plan))
     return plan

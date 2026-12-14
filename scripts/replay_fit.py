@@ -1,4 +1,4 @@
-"""Rebuild one primary fit in isolation and compare it to the public record."""
+"""Rebuild one fixed-step fit in isolation and compare it to the public record."""
 
 import argparse
 import json
@@ -15,8 +15,8 @@ from moe_sdf.matrix import jobs
 from moe_sdf.training import fit
 
 
-def replay(shape_id, model, seed):
-    cfg = config("configs/experiments/main.yaml")
+def replay(shape_id, model, seed, study="main"):
+    cfg = config(f"configs/experiments/{study}.yaml")
     selected = next(
         (
             (k, c)
@@ -26,9 +26,7 @@ def replay(shape_id, model, seed):
         None,
     )
     if selected is None:
-        raise ValueError(
-            "Choose an ID, model and seed in the primary manifest and configuration"
-        )
+        raise ValueError(f"Choose an ID, model and seed included in {study}")
     key, c = selected
     ds = c["dataset"]
     source = Path("manifests") / f"{ds}.json"
@@ -39,7 +37,7 @@ def replay(shape_id, model, seed):
     expected = next(
         (
             r
-            for r in json.loads(Path("results/main.json").read_text())["runs"]
+            for r in json.loads(Path(f"results/{study}.json").read_text())["runs"]
             if r["key"] == key
         ),
         None,
@@ -88,6 +86,9 @@ def replay(shape_id, model, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--study", choices=["main", "controls", "replication", "subset"], default="main"
+    )
     parser.add_argument("--shape-id", default="311329")
     parser.add_argument("--model", default="L3")
     parser.add_argument("--seed", type=int, default=0)
@@ -97,7 +98,7 @@ def main():
         help="Require the same selected step and absolute field metric differences at most 1e-6",
     )
     args = parser.parse_args()
-    result = replay(args.shape_id, args.model, args.seed)
+    result = replay(args.shape_id, args.model, args.seed, args.study)
     print(json.dumps(result, indent=2))
     if args.strict and (
         max(result["absolute_differences"].values()) > 1.0e-6

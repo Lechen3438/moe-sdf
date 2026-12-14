@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 import torch
 
 from moe_sdf.config import config
@@ -25,13 +26,15 @@ def test_train_reload_and_export(tmp_path, monkeypatch):
     assert (where / "mesh.ply").exists()
 
 
-def test_interrupted_kernel_fit_replays_draws_and_optimizer(tmp_path, monkeypatch):
-    import pytest
-
+@pytest.mark.parametrize("normal", [0.0, 0.01])
+def test_interrupted_kernel_fit_replays_draws_and_optimizer(
+    tmp_path, monkeypatch, normal
+):
     from moe_sdf import training
 
     c = config("configs/experiments/smoke.yaml")
     c.update(id="sphere", dataset="synthetic", model="L3", seed=11, steps=8, validate=4)
+    c["weights"][-1] = normal
     monkeypatch.chdir(tmp_path)
     prepare("synthetic", None, None, c["data"])
     whole = Path("whole")
@@ -57,9 +60,49 @@ def test_interrupted_kernel_fit_replays_draws_and_optimizer(tmp_path, monkeypatc
     ]
     assert a["scheduler"] == b["scheduler"]
     torch.testing.assert_close(a["rng"], b["rng"], atol=0, rtol=0)
+    if normal:
+        torch.testing.assert_close(a["surface_rng"], b["surface_rng"], atol=0, rtol=0)
+        base = Path("no_normals")
+        fit(dict(c, weights=[1.0, 0.1, 0.0, 0.0]), base)
+        reference = torch.load(base / "last.pt", weights_only=True)
+        torch.testing.assert_close(a["rng"], reference["rng"], atol=0, rtol=0)
+        assert any(
+            not torch.equal(v, reference["weights"][k]) for k, v in a["weights"].items()
+        )
     for k, v in a["weights"].items():
         torch.testing.assert_close(v, b["weights"][k], atol=0, rtol=0)
     b["manifest"] = "replaced"
     torch.save(b, partial / "last.pt")
     with pytest.raises(ValueError, match="Resume inputs differ"):
         fit(c, partial)
+
+
+def test_smoke_leaves_published_files_untouched(tmp_path, monkeypatch):
+    import json
+    import sys
+
+    import yaml
+
+    from moe_sdf.cli import main
+
+    c = config("configs/experiments/smoke.yaml")
+    monkeypatch.chdir(tmp_path)
+    Path("configs/experiments").mkdir(parents=True)
+    Path("configs/default.yaml").write_text(yaml.safe_dump(c))
+    Path("configs/experiments/smoke.yaml").write_text("models: [B0]\n")
+    protected = [
+        Path("results/smoke.json"),
+        Path("results/synthetic_audit.json"),
+        Path("results/smoke_summary.csv"),
+        Path("reports/tables.md"),
+    ]
+    for path in protected:
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"unchanged")
+    monkeypatch.setattr(sys, "argv", ["moe-sdf", "smoke", "--device", "cpu"])
+    main()
+    assert all(p.read_bytes() == b"unchanged" for p in protected)
+    rows = json.loads(Path("output/smoke/smoke.json").read_text())["runs"]
+    assert len(rows) == 2 and all(r["mae"] < r["constant"] for r in rows)
+    assert all((Path(r["output"]) / "best.pt").is_file() for r in rows)
+    assert Path("output/smoke/tables.md").is_file()
