@@ -15,3 +15,7 @@ The two anchor counts describe different resource regimes. At 64 anchors the exa
 ## Secondary time control
 
 The comparison at 512 anchors also receives a five-second control. Use the first two designs per band and seed 0, the normal objective and the same rates as above. The timed comparison rotates the first method across designs and uses the elapsed-fraction schedule. Its purpose is to check the effect of unequal training costs. The fixed-update comparison remains primary.
+
+## Frozen mesh check
+
+Use the standard five extraction conditions on the 20 seed-0 fields per model. Use the regular network and the 512-anchor setting for all three expert methods. Measure surface distances on 100,000 area samples per surface and report paired differences on the 256³ raw grid. The first design in each band provides the matched qualitative views. These extractions play no role in fitting or model selection.

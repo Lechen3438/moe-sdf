@@ -1,6 +1,8 @@
-"""Check the packed finite kernel on every fitted primary landmark field."""
+"""Check packed finite kernels against the same fitted fields and FP64."""
 
+import argparse
 import json
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +39,7 @@ def differentiated(model, x, chunk, **kwargs):
 
 
 def inspect(record: dict) -> dict:
+    torch.set_num_threads(1)
     path = Path(record["output"]) / "best.pt"
     net, cfg = restore(path)
     data = get_data(cfg)
@@ -74,10 +77,10 @@ def inspect(record: dict) -> dict:
     coords = points.double()
     direct, dg = differentiated(net, coords, cfg["chunk"], path="explicit_kernel")
     fast64, fg = differentiated(PackedKernel(net), coords, cfg["chunk"])
-    return dict(
+    result = dict(
         key=record["key"],
         id=record["id"],
-        model="L3P",
+        model=record["model"] + "P",
         seed=record["seed"],
         dataset=record["dataset"],
         status="complete",
@@ -95,20 +98,51 @@ def inspect(record: dict) -> dict:
         double_gradient=discrepancy(fg, dg, atol=1e-9, rtol=1e-7),
         **metrics,
     )
+    if record["dataset"] == "thingi10k_centers":
+        original = net.omega[:, -3:]
+        centers = getattr(net, "centers", original)
+        delta = (centers - original).norm(dim=1)
+        result.update(
+            k=cfg["k"],
+            rank=len(centers),
+            mean_displacement=float(delta.mean()),
+            max_displacement=float(delta.max()),
+            category=record["category"],
+        )
+    return result
 
 
 def main():
-    torch.set_num_threads(1)
-    fits = json.loads(Path("results/main.json").read_text())["runs"]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--study", choices=["main", "centers"], default="main")
+    parser.add_argument("--workers", type=int, default=1)
+    args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
+    primary = args.study == "main"
+    fits = json.loads(Path(f"results/{args.study}.json").read_text())["runs"]
+    fields = ["L3"] if primary else ["L3", "L4"]
+    fits = [r for r in fits if r["model"] in fields]
     result = dict(
-        source="main", model="L3", packed="L3P", gradient_split="test", rows=[]
+        source=args.study,
+        model="L3" if primary else fields,
+        packed="L3P" if primary else [m + "P" for m in fields],
+        gradient_split="test",
+        rows=[],
     )
-    for row in fits:
-        if row["model"] != "L3":
-            continue
-        result["rows"].append(inspect(row))
-        print(row["key"], len(result["rows"]), flush=True)
-    save_json(Path("results/packed_export.json"), result)
+
+    def collect(records):
+        for item in records:
+            result["rows"].append(item)
+            print(item["key"], len(result["rows"]), flush=True)
+
+    if args.workers == 1:
+        collect(map(inspect, fits))
+    else:
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            collect(pool.map(inspect, fits))
+    name = "packed_export" if primary else "centers_export"
+    save_json(Path(f"results/{name}.json"), result)
 
 
 if __name__ == "__main__":

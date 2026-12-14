@@ -157,21 +157,38 @@ def frozen_sweep():
     save_json(Path("results/frozen_features.json"), results)
 
 
+def grid_jobs(cfg, protocol):
+    """Keep matrix keys intact when selecting larger anchors from the fitted sweep."""
+    for key, c, category in jobs(cfg):
+        if protocol == "centers_resolution" and c["model"] != "B0" and c["k"] != 512:
+            continue
+        yield key, c, category
+
+
 def rescore_resolution(shard=0, parts=1, device="cpu", *, protocol="resolution"):
     """Compute surface scores only, leaving all primary meshes and metrics untouched."""
-    if protocol not in ("box_grid", "resolution", "normal_resolution"):
+    if protocol not in (
+        "box_grid",
+        "resolution",
+        "normal_resolution",
+        "centers_resolution",
+    ):
         raise ValueError("Unknown extraction protocol")
     box_only = protocol == "box_grid"
-    source = "tuned_normal" if protocol == "normal_resolution" else "main"
+    source = {"normal_resolution": "tuned_normal", "centers_resolution": "centers"}.get(
+        protocol, "main"
+    )
     experiment = source if box_only else protocol
     cfg = config(f"configs/experiments/{experiment}.yaml")
     cfg["device"] = device
     torch.set_num_threads(cfg["threads"])
     results = dict(config=cfg, source=source, box_padding=0.10, rows=[])
     objects = {}
-    for i, (key, c, category) in enumerate(jobs(cfg)):
+    for i, (key, c, category) in enumerate(grid_jobs(cfg, protocol)):
         index = (
-            objects.setdefault((c["dataset"], c["id"]), len(objects)) if box_only else i
+            objects.setdefault((c["dataset"], c["id"]), len(objects))
+            if box_only or protocol == "centers_resolution"
+            else i
         )
         if index % parts != shard:
             continue

@@ -9,13 +9,18 @@ from pathlib import Path
 
 from moe_sdf.config import config
 from moe_sdf.data import digest
+from moe_sdf.diagnostics import grid_jobs
 from moe_sdf.evidence import (
+    CENTER_CLOCK_CONTRASTS,
+    CENTER_CONTRASTS,
     CONTROL_CONTRASTS,
     REPLICATION_CONTRASTS,
     SUBSET_CONTRASTS,
     TIME_CONTRASTS,
     anchor_tables,
     as_bounded,
+    center_export_tables,
+    center_labels,
     check_curve,
     comparisons,
     grid_contrasts,
@@ -272,6 +277,8 @@ def check_secondary(root, main):
         "Incomplete exclusions for normal supervision",
     )
     check_tuned(root, history)
+    previous.update({s["id"]: s["thing_id"] for s in new["shapes"]})
+    check_centers(root, history, previous)
     higher, controls, development = [], [], []
     for name in (
         "kernel_dev",
@@ -394,18 +401,74 @@ def check_tuned(root, history):
         )
 
 
-def check_packed(root, main, history):
-    packed = read(root / "packed_export.json")["rows"]
-    base = {r["key"]: r for r in main if r["model"] == "L3"}
+def check_centers(root, history, previous):
+    cohort = check_cohort(root, "thingi10k_centers", 4)
     check(
-        len(packed) == len(base) == 150 and set(base) == {s["key"] for s in packed},
+        len(previous) == 115 and previous == cohort["previous_designs"],
+        "Incomplete exclusions for the learned-center study",
+    )
+    dev = verify_matrix(root, "centers_dev")
+    check(len(dev) == 15, "Unexpected development count for L4")
+    verify_history("centers_dev", history, dev)
+    check_csv(root / "centers_dev_summary.csv", summary(dev))
+    first = {r["id"] for i, r in enumerate(cohort["shapes"]) if i % 4 < 2}
+    rates = config("configs/experiments/tuned_normal.yaml")["model_lrs"]
+    rates["L4"] = rates["L3"]
+    for name, pairs in (
+        ("centers", CENTER_CONTRASTS),
+        ("clock_centers", CENTER_CLOCK_CONTRASTS),
+    ):
+        rows = verify_matrix(root, name)
+        verify_history(name, history, rows)
+        check(
+            all(
+                r["config"]["lr"] == rates[r["model"]]
+                and r["config"]["rank"] == 128
+                and r["config"]["weights"] == [1, 0.1, 0, 0.01]
+                for r in rows
+            ),
+            f"Unmatched optimization or supervision for {name}",
+        )
+        if name == "centers":
+            check(len(rows) == 420, "Incomplete landmark experiment")
+            check_packed(root, rows, history, name)
+            labeled = center_labels(rows)
+        else:
+            check(
+                len(rows) == 40
+                and {r["id"] for r in rows} == first
+                and all(r["config"]["k"] == 512 and r["seed"] == 0 for r in rows),
+                "Incorrect time control for the larger anchor count",
+            )
+            labeled = rows
+        table = summary(labeled, extended=True)
+        paired = comparisons(labeled, pairs, projected=False)
+        check(
+            len([r for r in paired if r["metric"] == "mae"]) == len(pairs)
+            and all(r["runs"] == (60 if name == "centers" else 10) for r in table),
+            f"Incomplete model coverage for {name}",
+        )
+        check_csv(root / f"{name}_summary.csv", table)
+        check_csv(root / f"{name}_paired.csv", paired)
+
+
+def check_packed(root, main, history, study="main"):
+    primary = study == "main"
+    file = "packed_export" if primary else "centers_export"
+    packed = read(root / f"{file}.json")["rows"]
+    models = ["L3"] if primary else ["L3", "L4"]
+    base = {r["key"]: r for r in main if r["model"] in models}
+    check(
+        len(packed) == len(base) == (150 if primary else 240)
+        and set(base) == {s["key"] for s in packed},
         "Packed audit coverage mismatch",
     )
     for r in packed:
         key = r["key"]
         check(
             r["source"] == base[key]["fingerprint"]
-            and r["best_sha256"] == history["main"]["runs"][key]["best_sha256"]
+            and r["model"] == base[key]["model"] + "P"
+            and r["best_sha256"] == history[study]["runs"][key]["best_sha256"]
             and r["queries"] == r["field"]["count"] == 40000
             and r["gradient_points"] == r["double_field"]["count"] == 20000
             and all(
@@ -423,7 +486,23 @@ def check_packed(root, main, history):
             == 0,
             f"Invalid packed deployment result for {key}",
         )
-    check_csv(root / "packed_export_summary.csv", packed_summary(packed))
+        if not primary:
+            check(
+                r["k"] == base[key]["config"]["k"]
+                and r["rank"] == 128
+                and r["hot_bytes"] == 79168
+                and all(
+                    r[c] == base[key][c] for c in ("id", "seed", "category", "dataset")
+                )
+                and 0 <= r["mean_displacement"] <= r["max_displacement"]
+                and (r["mean_displacement"] > 0) == (r["model"] == "L4P"),
+                f"Inconsistent landmark metadata for {key}",
+            )
+    if primary:
+        check_csv(root / "packed_export_summary.csv", packed_summary(packed))
+    else:
+        for filename, values in center_export_tables(packed).items():
+            check_csv(root / f"{filename}.csv", values)
     print(
         "Packed export    ",
         len(packed),
@@ -492,6 +571,7 @@ def check_frozen(root, main):
     for name, count, source in (
         ("resolution", 250, "main"),
         ("normal_resolution", 600, "tuned_normal"),
+        ("centers_resolution", 400, "centers"),
     ):
         check_grids(root, name, count, source)
 
@@ -510,7 +590,7 @@ def check_grids(root, name, count, source):
     )
     by_field = group(grids, "key")
     expected_keys = {
-        key for key, _, _ in jobs(config(f"configs/experiments/{name}.yaml"))
+        key for key, _, _ in grid_jobs(config(f"configs/experiments/{name}.yaml"), name)
     }
     check(set(by_field) == expected_keys, "Wrong models in resolution comparison")
     for key, rows in by_field.items():

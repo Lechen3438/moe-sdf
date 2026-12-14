@@ -56,6 +56,48 @@ def test_replication_excludes_both_previous_cohorts():
     assert len(list(jobs(config("configs/experiments/replication.yaml")))) == 360
 
 
+def test_center_comparison_is_design_disjoint_and_never_pools_anchor_counts():
+    from moe_sdf.evidence import CENTER_CONTRASTS, center_labels, matched_fits
+
+    earlier = json.loads(Path("manifests/thingi10k_normals.json").read_text())
+    prior = dict(earlier["previous_designs"])
+    prior.update({r["id"]: r["thing_id"] for r in earlier["shapes"]})
+    cohort = json.loads(Path("manifests/thingi10k_centers.json").read_text())
+    shapes = cohort["shapes"]
+    ids = {r["id"] for r in shapes}
+    assert len(prior) == 115 and cohort["previous_designs"] == prior
+    assert len(ids) == len({r["thing_id"] for r in shapes}) == len(shapes) == 20
+    assert not ids & set(prior)
+    assert set(prior.values()).isdisjoint(r["thing_id"] for r in shapes)
+    assert list(Counter(r["category"] for r in shapes).values()) == [4] * 5
+    c = config("configs/experiments/centers.yaml")
+    raw = [
+        dict(
+            model=cfg["model"],
+            config=cfg,
+            id=cfg["id"],
+            seed=cfg["seed"],
+            category=group,
+            dataset=cfg["dataset"],
+            status="complete",
+        )
+        for _, cfg, group in jobs(c)
+    ]
+    assert len(raw) == 420
+    rows = center_labels(raw)
+    assert Counter(r["model"] for r in rows) == dict.fromkeys(
+        ["B0"] + [f"{m}@{k}" for m in ["S3", "L3", "L4"] for k in [64, 512]], 60
+    )
+    assert len(CENTER_CONTRASTS) == len(set(CENTER_CONTRASTS)) == 15
+    for a, b in CENTER_CONTRASTS:
+        assert len(list(matched_fits(rows, a, b))) == 60
+    for a, b in matched_fits(rows, "L4@512", "L3@512"):
+        assert a["config"] == dict(b["config"], model="L4")
+    control = config("configs/experiments/clock_centers.yaml")
+    assert control["shapes"] == [r["id"] for i, r in enumerate(shapes) if i % 4 < 2]
+    assert control["k"] == 512 and len(list(jobs(control))) == 40
+
+
 def test_logged_settings_and_seed_match():
     c = config("configs/experiments/main.yaml")
     by_model = {}

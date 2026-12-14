@@ -27,6 +27,7 @@ FAMILY = {
     "L2": GOLD,
     "L3": TEAL,
     "L3P": "#693A89",
+    "L4": VIOLET,
 }
 NAMES = {
     "B0": "Regular MLP",
@@ -653,14 +654,14 @@ def normal_plot(tables, path):
     """Display the rate selection and both held-out arms without sharing scales."""
     models = ["B0", "S1", "S3", "L3"]
     arms = [
-        ("distance", "Distance + Eikonal", BLUE, "o"),
-        ("normal", "Add surface normals", TEAL, "D"),
+        ("distance", "Distance + Eikonal", MUTE, "o"),
+        ("normal", "Add surface normals", GOLD, "D"),
     ]
     with sheet(path, 1, 3, (11.8, 3.8)) as (fig, axes):
         fig.subplots_adjust(wspace=0.37, top=0.85, bottom=0.15)
         for arm, title, col, marker in arms:
             ax = axes[0] if arm == "distance" else axes[1]
-            tidy(ax, title + "   ·   development")
+            tidy(ax, "A   Distance loss" if arm == "distance" else "B   With normal loss")
             for mid, line in zip(models, ["o-", "s--", "^-", "D-"]):
                 vals = [
                     r for r in tables["tuning"] if r["arm"] == arm and r["model"] == mid
@@ -683,6 +684,10 @@ def normal_plot(tables, path):
                     edgecolor=color(mid),
                 )
             ax.set_xscale("log", base=2)
+            ax.set_yscale("log")
+            ticks = [3, 4, 6, 9, 15, 25]
+            ax.set_yticks(ticks, labels=[str(t) for t in ticks])
+            ax.minorticks_off()
             ax.set_xticks([1, 2, 4, 6, 8, 16], labels=["1", "2", "4", "6", "8", "16"])
             ax.set_xlabel("Initial learning rate × 1,000")
             ax.margins(x=0.09, y=0.12)
@@ -692,7 +697,7 @@ def normal_plot(tables, path):
             ax.set_ylim(lo, hi)
             ax.set_ylabel("Validation MAE × 1,000")
         ax = axes[-1]
-        tidy(ax, "Held-out queries   ·   30 designs")
+        tidy(ax, "C   Test on 30 designs")
         scores = [
             {r["model"]: 1000 * r["mae"] for r in tables[f"tuned_{arm}"]}
             for arm, *_ in arms
@@ -723,7 +728,84 @@ def normal_plot(tables, path):
         )
 
 
+def center_plot(tables, path):
+    """Compare the two anchor budgets without treating B0 as two observations."""
+    scores = {r["model"]: r for r in tables["centers"]}
+    packed = {
+        (r["model"], r["k"]): r["hot_bytes"] for r in tables["centers_export_summary"]
+    }
+    models = ["S3", "L3", "L4"]
+    markers = ["^", "D", "o"]
+    names = ["Exact, local scales", "Fixed centers", "Learned centers"]
+    with sheet(path, 1, 3, (11.9, 3.6)) as (fig, axes):
+        fig.subplots_adjust(wspace=0.42, top=0.87, bottom=0.15)
+        for ax, metric, value, title, unit in [
+            (axes[0], "mae", 1000, "Distance error", "Test MAE × 1,000"),
+            (axes[1], "iou", 1, "Occupancy", "Volume IoU"),
+        ]:
+            tidy(ax, title)
+            ax.axhline(
+                scores["B0"][metric] * value,
+                color=INK,
+                ls="--",
+                lw=1.2,
+                label="B0   Regular",
+            )
+            for i, m in enumerate(models):
+                series = [scores[f"{m}@{k}"][metric] * value for k in [64, 512]]
+                ax.plot(
+                    [0, 1],
+                    series,
+                    color=color(m),
+                    marker=markers[i],
+                    markersize=7.0,
+                    markeredgecolor="white",
+                    label=f"{m}   {names[i]}",
+                )
+            ax.set(
+                xticks=[0, 1],
+                xticklabels=["64", "512"],
+                ylabel=unit,
+                xlabel="Surface anchors",
+            )
+            ax.set_xlim(-0.15, 1.15)
+            ax.margins(y=0.18)
+        ax = axes[2]
+        tidy(ax, "Storage at inference", horizontal=True)
+        for j, m in enumerate(models):
+            for i, k in enumerate((64, 512)):
+                size = (
+                    scores[f"{m}@{k}"]["packed_bytes"]
+                    if m == "S3"
+                    else packed[(m + "P", k)]
+                ) / 1024
+                y = 2 - j + (0.18 if i == 0 else -0.18)
+                ax.barh(
+                    y,
+                    size,
+                    color=color(m),
+                    alpha=(0.45 if i == 0 else 1.0),
+                    height=0.30,
+                )
+                ax.text(
+                    size + 3, y, f"{size:.1f}", va="center", color=INK, fontsize=8.5
+                )
+        ax.set(yticks=[2, 1, 0], yticklabels=models, xlabel="Packed tensors (KiB)")
+        ax.set_xlim(0, ax.get_xlim()[1] * 1.12)
+        ax.text(
+            0,
+            -0.29,
+            "Light   64 anchors      Dark   512 anchors",
+            transform=ax.transAxes,
+            color=MUTE,
+            fontsize=8.8,
+        )
+        common_key(fig, axes[0].get_legend_handles_labels()[0], 4, 1.0)
+
+
 def plot_study(tables, folder):
+    if "centers" in tables and "centers_export_summary" in tables:
+        center_plot(tables, folder / "centers.png")
     if "capacity_timings" in tables and "rank_budget" in tables:
         capacity_plot(tables, folder / "capacity.png")
     if "bounded" in tables:

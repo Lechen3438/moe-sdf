@@ -72,6 +72,20 @@ TIME_CONTRASTS = (
     ("L3", "S3"),
 )
 
+CENTER_CLOCK_CONTRASTS = (
+    ("L4", "L3"),
+    ("L4", "S3"),
+    ("L3", "S3"),
+    ("S3", "B0"),
+    ("L3", "B0"),
+    ("L4", "B0"),
+)
+CENTER_CONTRASTS = tuple(
+    (f"{model}@{k}", f"{ref}@{k}" if ref != "B0" else ref)
+    for k in (512, 64)
+    for model, ref in CENTER_CLOCK_CONTRASTS
+) + tuple((f"{model}@512", f"{model}@64") for model in ("S3", "L3", "L4"))
+
 
 def group(rows, field):
     groups = defaultdict(list)
@@ -566,6 +580,43 @@ def rank_tables(higher, extra):
         rank_budget_summary=summary(labeled, extended=True),
         rank_budget_paired=comparisons(labeled, pairs, projected=False),
     )
+
+
+def center_labels(rows):
+    """Label sweeps before averaging. B0 has no anchors and appears only once."""
+    return [
+        dict(r, model=f"{r['model']}@{r['config']['k']}") if r["model"] != "B0" else r
+        for r in rows
+    ]
+
+
+def center_export_tables(rows):
+    """Preserve both the size and the fitted identity of each landmark cache."""
+    totals, errors = [], []
+    for k, group_k in group(rows, "k").items():
+        for model, fits in group(group_k, "model").items():
+            ranks = {r["rank"] for r in fits}
+            sizes = {r["hot_bytes"] for r in fits}
+            if len(sizes) != 1 or len(ranks) != 1:
+                raise ValueError(f"Inconsistent export dimensions for {model} at {k}")
+            movement, movement_sd = sample_stats(fits, "mean_displacement")
+            totals.append(
+                dict(
+                    model=model,
+                    k=k,
+                    rank=next(iter(ranks)),
+                    designs=len(group(fits, "id")),
+                    fits=len(fits),
+                    hot_bytes=next(iter(sizes)),
+                    packed_mae=sample_stats(fits, "mae")[0],
+                    mean_displacement=movement,
+                    displacement_sd=movement_sd,
+                    max_displacement=max(r["max_displacement"] for r in fits),
+                    volume_flips=sum(r["volume_flips"] for r in fits),
+                )
+            )
+            errors.extend(dict(model=model, k=k, **t) for t in packed_summary(fits))
+    return {"centers_export_summary": totals, "centers_precision": errors}
 
 
 def grid_summary(rows):

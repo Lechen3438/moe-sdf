@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 
 from .data import save_json
 from .evidence import (
+    CENTER_CLOCK_CONTRASTS,
+    CENTER_CONTRASTS,
     CONTRASTS,
     CONTROL_CONTRASTS,
     REPLICATION_CONTRASTS,
@@ -21,6 +23,8 @@ from .evidence import (
     anchor_tables,
     as_bounded,
     avg,
+    center_export_tables,
+    center_labels,
     comparisons,
     grid_contrasts,
     grid_summary,
@@ -489,11 +493,14 @@ STUDIES = [
     ("replication", "Replication on 20 new designs"),
     ("tuned_distance", "Distance supervision on 30 additional designs"),
     ("tuned_normal", "Distance and normal supervision on the same 30 designs"),
+    ("centers", "Fixed and learned spatial centers on 20 additional designs"),
     ("clock_distance", "Five seconds with tuned distance supervision"),
     ("clock_normal", "Five seconds with tuned normal supervision"),
+    ("clock_centers", "Five-second fits at 512 anchors on the landmark subset"),
     ("subset", "Conditional experts and controls on the same ten designs"),
     ("matched_time", "Five-second fits on the ten-design subset"),
     ("kernel_dev", "Feature selection on the five development objects"),
+    ("centers_dev", "Learned centers on the five development objects"),
     ("converged_multi", "Archive · 1,000 updates, three seeds"),
     ("converged", "Archive · 1,000 updates, seed 0"),
     ("converged_dev", "Archive · 1,000 updates, development sampler selection"),
@@ -512,6 +519,8 @@ PAIRS = {
     "tuned_normal": TUNED_CONTRASTS,
     "clock_distance": TUNED_CONTRASTS,
     "clock_normal": TUNED_CONTRASTS,
+    "centers": CENTER_CONTRASTS,
+    "clock_centers": CENTER_CLOCK_CONTRASTS,
     "subset": SUBSET_CONTRASTS,
 }
 
@@ -542,6 +551,8 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             continue
         if name == "subset":
             runs = subset_rows(primary, runs)
+        if name == "centers":
+            runs = center_labels(runs)
         table = summary(runs, extended=name in PAIRS or name == "kernel_dev")
         tables[name] = table
         write_csv(root / f"{name}_summary.csv", table)
@@ -628,6 +639,11 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         tables["packed_export"] = packed_summary(packed)
         tables["packed_metrics"] = summary(packed)[0]
         write_csv(root / "packed_export_summary.csv", tables["packed_export"])
+    center_exports = read(root, "centers_export").get("rows")
+    if center_exports:
+        for name, rows in center_export_tables(center_exports).items():
+            tables[name] = rows
+            write_csv(root / f"{name}.csv", rows)
     if all_rows["higher_k"]:
         extra = anchor_tables(primary, all_rows["higher_k"])
         if all_rows["rank_budget"]:
@@ -638,6 +654,7 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     for key, aggregate in (
         ("resolution", grid_summary),
         ("normal_resolution", grid_summary),
+        ("centers_resolution", grid_summary),
         ("box_grid", grid_summary),
         ("frozen_features", sweep_summary),
     ):
@@ -645,7 +662,7 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         if rows:
             tables[key] = aggregate(rows)
             write_csv(root / f"{key}_summary.csv", tables[key])
-            if key in ("resolution", "normal_resolution"):
+            if key in ("resolution", "normal_resolution", "centers_resolution"):
                 write_csv(root / f"{key}_paired.csv", grid_contrasts(rows))
     histories = read(root, "training_history")
     if histories and all_rows["matched_time"]:
@@ -695,9 +712,11 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             for name in (
                 "resolution",
                 "normal_resolution",
+                "centers_resolution",
                 "box_grid",
                 "frozen_features",
                 "packed_export",
+                "centers_export",
             )
             if (items := read(root, name).get("rows"))
         }
@@ -817,6 +836,13 @@ def export_tables(output, tables, ablation):
             text.extend(
                 [
                     "The separate replication excludes all preceding design IDs. These estimates are never pooled with the first 50.",
+                    "",
+                ]
+            )
+        if name == "centers":
+            text.extend(
+                [
+                    "The number after @ is the anchor count. L3 keeps its spatial centers fixed. L4 starts identically and fits the center coordinates. Each cache has 128 rows. B0 has no anchors and is shared by both comparisons.",
                     "",
                 ]
             )

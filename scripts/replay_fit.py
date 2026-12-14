@@ -15,18 +15,23 @@ from moe_sdf.matrix import jobs
 from moe_sdf.training import fit
 
 
-def replay(shape_id, model, seed, study="main"):
+def replay(shape_id, model, seed, study="main", k=None):
     cfg = config(f"configs/experiments/{study}.yaml")
     selected = next(
         (
             (k, c)
             for k, c, _ in jobs(cfg)
-            if c["id"] == shape_id and c["model"] == model and c["seed"] == seed
+            if c["id"] == shape_id
+            and c["model"] == model
+            and c["seed"] == seed
+            and (k is None or c["k"] == k)
         ),
         None,
     )
     if selected is None:
-        raise ValueError(f"Choose an ID, model and seed included in {study}")
+        raise ValueError(
+            f"Choose an ID, model, anchor count and seed included in {study}"
+        )
     key, c = selected
     ds = c["dataset"]
     source = Path("manifests") / f"{ds}.json"
@@ -99,19 +104,21 @@ def main():
             "subset",
             "tuned_distance",
             "tuned_normal",
+            "centers",
         ],
         default="main",
     )
     parser.add_argument("--shape-id", default="311329")
     parser.add_argument("--model", default="L3")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--k", type=int, help="Select an anchor count from a sweep")
     parser.add_argument(
         "--strict",
         action="store_true",
         help="Require the same selected step and absolute field metric differences at most 1e-6",
     )
     args = parser.parse_args()
-    result = replay(args.shape_id, args.model, args.seed, args.study)
+    result = replay(args.shape_id, args.model, args.seed, args.study, args.k)
     print(json.dumps(result, indent=2))
     if args.strict and (
         max(result["absolute_differences"].values()) > 1.0e-6

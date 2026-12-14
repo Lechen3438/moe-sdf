@@ -8,6 +8,7 @@ from moe_sdf.config import config
 from moe_sdf.diagnostics import compare_features, rounding_audit
 from moe_sdf.evidence import (
     as_bounded,
+    center_export_tables,
     check_curve,
     contrast,
     grid_contrasts,
@@ -110,6 +111,40 @@ def test_grid_changes_keep_failed_objects_in_closure_only():
     assert results["chamfer"]["delta"] == pytest.approx(-0.15)
     assert results["f01"]["delta"] == pytest.approx(0.15)
     assert results["oriented"]["delta"] == pytest.approx(-0.05)
+
+
+def test_center_audit_keeps_each_rank_and_budget_separate():
+    names = (
+        "field",
+        "gradients",
+        "reference_vs_double",
+        "packed_vs_double",
+        "double_field",
+        "double_gradient",
+    )
+    common = dict.fromkeys(names, dict(count=10, misses=1, maximum=0.01, mean=0.002))
+    rows = [
+        dict(
+            common,
+            model="L4P",
+            id="three",
+            k=k,
+            rank=128,
+            hot_bytes=79168,
+            mean_displacement=0.17,
+            max_displacement=0.5,
+            volume_flips=1,
+            mae=k / 100000,
+        )
+        for k in (64, 512)
+    ]
+    tabs = center_export_tables(rows)
+    counts = tabs["centers_export_summary"]
+    assert [r["packed_mae"] for r in counts] == [0.00064, 0.00512]
+    assert len(tabs["centers_precision"]) == 2 * len(names)
+    assert all(r["count"] == 10 and r["misses"] == 1 for r in tabs["centers_precision"])
+    with pytest.raises(ValueError, match="dimensions"):
+        center_export_tables(rows + [dict(rows[0], hot_bytes=100)])
 
 
 def test_validation_selection_cannot_use_test_results():

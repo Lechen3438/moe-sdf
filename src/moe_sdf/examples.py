@@ -383,6 +383,10 @@ def render_examples(rows, root, folder):
             gate_comparison=True,
         )
     render_anchors(rows, choices["detailed"], folder / "coverage.png")
+    centers = root / "centers.json"
+    if centers.exists():
+        land = json.loads(centers.read_text())["runs"]
+        results["centers"] = render_centers(land, folder / "example_centers.png")
     resolution = root / "resolution.json"
     if resolution.exists():
         render_thin(
@@ -394,6 +398,90 @@ def render_examples(rows, root, folder):
             rule="First design in the smallest and largest face-count bands, the largest seed-mean L3 test MAE and the case that motivated the initial-scale comparison.",
             examples=results,
         ),
+    )
+
+
+def render_centers(rows, dest):
+    """Compare five deterministic objects without choosing images by error."""
+    manifest = json.loads(Path("manifests/thingi10k_centers.json").read_text())
+    items = [members[0] for members in group(manifest["shapes"], "category").values()]
+    chosen = [r for r in rows if r["model"] == "B0" or r["config"]["k"] == 512]
+    labels = [
+        "Reference",
+        "B0  ·  Regular",
+        "S3  ·  Exact",
+        "L3  ·  Fixed",
+        "L4  ·  Learned",
+    ]
+    fig, axes = plt.subplots(len(items), len(labels), figsize=(10.5, 2.12 * len(items)))
+    fig.subplots_adjust(
+        left=0.06, right=0.99, bottom=0.04, top=0.925, wspace=0.04, hspace=0.14
+    )
+    fig.text(0.05, 0.98, "Surfaces at 512 anchors", color=INK, size=14, weight="bold")
+    fig.text(
+        0.99,
+        0.98,
+        "Seed 0    •    64³ cube    •    Raw predictions",
+        color=MUTE,
+        size=10.5,
+        ha="right",
+    )
+    for i, item in enumerate(items):
+        cells, _, gt = load_case(chosen, item["id"])
+        frame, _ = camera(gt)
+        predictions = [cells[m] for m in ("B0", "S3", "L3", "L4")]
+        meshes = [gt] + [
+            None
+            if "mesh_failure" in r
+            else trimesh.load_mesh(Path(r["output"]) / "mesh.ply", process=False)
+            for r in predictions
+        ]
+        scale = (
+            max(
+                np.max(np.abs(m.vertices @ frame[:, :2]))
+                for m in meshes
+                if m is not None
+            )
+            * 1.045
+        )
+        for j, (ax, m) in enumerate(zip(axes[i], meshes)):
+            if i == 0:
+                ax.set_title(labels[j], size=11, loc="center", color=INK)
+            if m is not None:
+                ax.imshow(render_mesh(m, frame, scale, resolution=400), origin="lower")
+            else:
+                ax.text(
+                    0.5,
+                    0.5,
+                    "No zero crossing",
+                    color=GOLD,
+                    ha="center",
+                    transform=ax.transAxes,
+                )
+            ax.set(xticks=[], yticks=[])
+            for spine in ax.spines.values():
+                spine.set_visible(False)
+            if j == 0:
+                ax.set_xlabel(
+                    f"File {item['id']}  ·  {item['faces']:,} faces",
+                    color=INK,
+                    size=8.8,
+                )
+            else:
+                row = predictions[j - 1]
+                ax.set_xlabel(
+                    f"MAE {row['mae']:.4f}    IoU {row['iou']:.3f}",
+                    color=MUTE,
+                    size=8.8,
+                )
+    fig.savefig(dest, bbox_inches="tight", dpi=180, facecolor="white", pad_inches=0.14)
+    plt.close(fig)
+    return dict(
+        rule="First admitted design in each face-count band of the landmark experiment.",
+        ids=[r["id"] for r in items],
+        seed=0,
+        k=512,
+        resolution=64,
     )
 
 

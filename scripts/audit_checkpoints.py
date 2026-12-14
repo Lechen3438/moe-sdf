@@ -25,8 +25,11 @@ STUDIES = (
     "rates_normal",
     "tuned_distance",
     "tuned_normal",
+    "centers_dev",
+    "centers",
     "clock_distance",
     "clock_normal",
+    "clock_centers",
     "matched_time",
 )
 
@@ -143,6 +146,7 @@ def main():
         for name in ("box_grid", "resolution"):
             audit_extractions(name, history["main"]["runs"])
         audit_extractions("normal_resolution", history["tuned_normal"]["runs"])
+        audit_extractions("centers_resolution", history["centers"]["runs"])
         save_json(Path("results/training_history.json"), history)
 
 
