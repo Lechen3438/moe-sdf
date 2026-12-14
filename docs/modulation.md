@@ -110,7 +110,7 @@ These are development scores on five files. The [held-out run](#held-out-results
 | MP, five-fold minus base rate | −1.860 | [−3.188, −0.532] | 10 of 10 |
 | MAP, five-fold minus base rate | −2.488 | [−3.666, −1.309] | 10 of 10 |
 | MI, five-fold minus base rate | −0.995 | [−2.106, +0.145] | 8 of 10 |
-| D0, five-fold minus base rate | +0.084 | [−0.019, +0.186] | 4 of 10 |
+| D0, five-fold minus base rate | +0.084 | [−0.019, +0.186] | 6 of 10 |
 | MAP minus MP, five-fold rate | −1.228 | [−1.464, −0.993] | 10 of 10 |
 | MAP minus MI, five-fold rate | −2.546 | [−3.444, −1.648] | 9 of 10 |
 | MAP at five-fold rate minus D0 | −0.817 | [−1.990, +0.342] | 9 of 10 |
