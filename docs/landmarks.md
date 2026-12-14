@@ -11,3 +11,7 @@ The finite-rank model L3 retains a single shared Gaussian bandwidth. Its Sobol c
 - Measure the displacement of learned centers, the total fitted tensor sizes and the packed inference sizes. Verify the two export formulas after fitting. A finite learned feature model need not approximate the original softmax more closely, even if the fitted distance field improves.
 
 The two anchor counts describe different resource regimes. At 64 anchors the exact model has fewer rows than the cache. At 512 it has four times as many. Each packed landmark model uses the same two matrix multiplications with exactly 128 rows. Timing rows for a fixed-size implementation describe its computational path. Changes in fitted accuracy are measured on real objects.
+
+## Secondary time control
+
+The comparison at 512 anchors also receives a five-second control. Use the first two designs per band and seed 0, the normal objective and the same rates as above. The timed comparison rotates the first method across designs and uses the elapsed-fraction schedule. Its purpose is to check the effect of unequal training costs. The fixed-update comparison remains primary.
