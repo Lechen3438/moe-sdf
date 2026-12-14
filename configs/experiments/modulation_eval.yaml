@@ -1,0 +1,3 @@
+# Router variants on the ten primary designs used for conditional experts.
+extends: subset
+models: [B1, D0, MI, MF, MP, MA, MAP, MM, MK, I0]

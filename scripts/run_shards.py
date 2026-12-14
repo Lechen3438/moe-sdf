@@ -83,6 +83,8 @@ def main():
             "row_budget",
             "modulation_dev",
             "modulation_rate",
+            "modulation_eval",
+            "modulation_eval_rate",
             *ORIGINAL,
             *INDEPENDENT,
             "resolution",

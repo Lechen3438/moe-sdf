@@ -85,12 +85,52 @@ The standard deviation of MAE across seeds within one file is about 0.001 for th
 - **Per-anchor anisotropic scales gave the lowest error.** At the five-fold rate MAP is 17.2% below MI, lower on four of five files, and below MP on all five. It is also below D1 at 0.01167, which uses the same rate.
 - **No common direction emerged.** The shared anisotropic gate ended with a normal scale 0.87 times its tangential scale and matched MI. In MAP the ratio ranged from 0.37 to 1.88 across anchors with a mean of 0.93. The gain comes from anchors choosing different shapes.
 
-These are development scores on five files, and MAP was identified on them. A held-out cohort has to confirm it before it supports a claim.
+These are development scores on five files. The [held-out run](#held-out-results-on-ten-primary-designs) repeats every variant.
+
+## Held-out results on ten primary designs
+
+[modulation_eval.json](../results/modulation_eval.json) and [modulation_eval_rate.json](../results/modulation_eval_rate.json) hold 450 fits on the ten primary designs used for the conditional experts in [subset.json](../results/subset.json). They use test queries, three seeds and 64 random anchors. All completed. Every variant that was run is listed. The reruns of B1 and D0 reproduce the recorded means of 16.69 and 10.17, with a largest per-design gap of 0.008. MAE is multiplied by 1,000. Intervals are 95% and resample designs within face-count bands 5,000 times.
+
+| Model | MAE at base rate | MAE at five-fold rate | Volume IoU, best rate | Weight on 16 nearest | Unused experts |
+|---|---:|---:|---:|---:|---:|
+| B1, no gate | 16.69 | | 0.644 | 29.1% | 0.0 |
+| I0, planes only | 75.35 | | 0.361 | 99.8% | 0.0 |
+| D0, shared scale from 0.2 | 10.17 | 10.25 | 0.782 | 94.4% | 1.8 |
+| MF, fixed scale at $r_K$ | 13.35 | | 0.737 | 99.6% | 2.9 |
+| MI, shared scale from $r_K$ | 12.89 | 11.90 | 0.744 | 99.5% | 2.7 |
+| MP, scale per anchor | 12.44 | 10.58 | 0.757 | 94.9% | 2.9 |
+| MA, tangential and normal | 14.11 | 14.92 | 0.740 | 99.5% | 2.9 |
+| MAP, both per anchor | 11.84 | 9.35 | 0.802 | 94.8% | 3.1 |
+| MM, monotone network | 11.17 | | 0.765 | 85.2% | 1.9 |
+| MK, 16 nearest | 12.90 | | 0.742 | 100.0% | 2.6 |
+
+| Comparison | MAE difference | Interval | Designs improved |
+|---|---:|---|---:|
+| MK minus MI | +0.008 | [−0.008, +0.024] | 4 of 10 |
+| MP, five-fold minus base rate | −1.860 | [−3.188, −0.532] | 10 of 10 |
+| MAP, five-fold minus base rate | −2.488 | [−3.666, −1.309] | 10 of 10 |
+| MI, five-fold minus base rate | −0.995 | [−2.106, +0.145] | 8 of 10 |
+| D0, five-fold minus base rate | +0.084 | [−0.019, +0.186] | 4 of 10 |
+| MAP minus MP, five-fold rate | −1.228 | [−1.464, −0.993] | 10 of 10 |
+| MAP minus MI, five-fold rate | −2.546 | [−3.444, −1.648] | 9 of 10 |
+| MAP at five-fold rate minus D0 | −0.817 | [−1.990, +0.342] | 9 of 10 |
+| D0 minus MI, base rate | −2.724 | [−5.365, −0.080] | 6 of 10 |
+| MM minus MI | −1.724 | [−4.631, +1.219] | 3 of 10 |
+
+- **Sparse routing held up.** Keeping the 16 nearest anchors changed MAE by 0.008 with an interval of [−0.008, +0.024].
+- **The rate effect belongs to per-anchor scales.** MP and MAP improved on all ten designs at the five-fold rate. The intervals for the shared scales include zero.
+- **Per-anchor anisotropy beat per-anchor isotropy on every design.** MAP at the five-fold rate reached 9.35 and the highest volume IoU, 0.802. Its 0.82 lead over D0 covers nine of ten designs, and the interval includes zero.
+- **A shared anisotropic gate did not help.** Its normal scale ended 0.88 to 0.93 times its tangential scale. In MAP the smallest and largest ratios in a fit averaged 0.33 and 1.82.
+- **Starting at the anchor spacing is too narrow.** D0 starts at 0.2, about $1.9\,r_K$ here, and is 2.72 below MI. The spacing-relative default needs a larger multiple.
+- **The monotone gate reversed.** It was worst on the development files and is 1.72 below MI here, on three of ten designs with an interval that includes zero. Neither result is settled.
+- **Geometry alone is far from enough.** The untrained blend has 75.35.
+
+MAP with random anchors is level with the recorded conditional experts on FPS and relaxed anchors, 9.42 and 9.23. The intervals for both differences include zero.
 
 ## Not measured yet
 
-- **Held-out designs.** The router variants have development scores only. None has been fitted to the 50-design study or any later cohort.
-- **Per-anchor anisotropy on held-out designs.** MAP at the five-fold rate is the candidate to confirm.
+- **The other 40 primary designs and later cohorts.** Held-out scores cover ten designs.
+- **Separable experts.** S1 and S3 are separable. Every router variant uses conditional experts, so nothing here extends Table 3 of the report.
 - **Scale rate at other settings.** Only base and five-fold rates were run, at 64 random anchors.
 - **Cached inference.** The L variants do not consume the anisotropic augmentation. The masks and the monotone gate have no cached form.
 - **Reference choice.** MI differs from D0 in initial scale, lower bound and distance arithmetic. Compare router variants with MI.

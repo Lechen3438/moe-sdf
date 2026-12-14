@@ -1,0 +1,4 @@
+# Same designs with the scale parameters at five times the base rate.
+extends: modulation_eval
+gate_lr_scale: 5.0
+models: [D0, MI, MP, MA, MAP]
