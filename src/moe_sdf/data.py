@@ -21,14 +21,6 @@ def save_json(path: Path, value):
     tmp.replace(path)
 
 
-class ShapeNetAdapter:
-    @staticmethod
-    def load(path: Path) -> trimesh.Trimesh:
-        return trimesh.load_scene(
-            path, process=False, skip_materials=True
-        ).to_geometry()
-
-
 class Thingi10KAdapter:
     @staticmethod
     def load(path: Path) -> trimesh.Trimesh:
@@ -39,7 +31,6 @@ class Thingi10KAdapter:
 
 
 ADAPTERS = {
-    "shapenet": ShapeNetAdapter,
     "thingi10k": Thingi10KAdapter,
     "thingi10k_confirm": Thingi10KAdapter,
     "thingi10k_replication": Thingi10KAdapter,

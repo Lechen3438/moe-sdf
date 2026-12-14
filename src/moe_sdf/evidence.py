@@ -332,7 +332,8 @@ def contrast(rows, left, right, metric="mae", variant="raw", resamples=5000):
     leave_one_out = (x.sum() - x) / (len(x) - 1) if len(x) > 1 else None
     gain = (
         x
-        if metric in ("iou", "closed_rate", "f01", "sign", "oriented", "absolute")
+        if metric
+        in ("iou", "closed_rate", "f005", "f01", "sign", "oriented", "absolute")
         else -x
     )
     return dict(
@@ -588,6 +589,54 @@ def center_labels(rows):
         dict(r, model=f"{r['model']}@{r['config']['k']}") if r["model"] != "B0" else r
         for r in rows
     ]
+
+
+def sensitivity_table(rows, config):
+    """Summarize separate one-factor contrasts on validation data only."""
+    out = []
+    for mid, matrix in group(rows, "model").items():
+        cells = defaultdict(list)
+        for r in matrix:
+            if r["status"] != "complete" or r["split"] != "validation":
+                raise ValueError("Expected completed validation runs for sensitivity")
+            differences = [
+                (name, r["config"][name])
+                for name in config["sweep"][mid]
+                if r["config"][name] != config[name]
+            ]
+            if len(differences) > 1:
+                raise ValueError("Expected one change per sensitivity run")
+            factor = differences[0] if differences else ("default", None)
+            cells[factor].append(r)
+        base = {(r["id"], r["seed"]): r["val_mae"] for r in cells["default", None]}
+        if not base:
+            raise ValueError(f"Missing default for {mid}")
+        for (factor, setting), items in cells.items():
+            units = {(r["id"], r["seed"]) for r in items}
+            if units != set(base) or len(units) != len(items):
+                raise ValueError(f"Unpaired development cell for {mid}")
+            changes = [
+                dict(id=r["id"], delta=r["val_mae"] - base[r["id"], r["seed"]])
+                for r in items
+            ]
+            by_design = [avg(rr, "delta") for rr in group(changes, "id").values()]
+            score, sd = sample_stats(items, "val_mae")
+            out.append(
+                dict(
+                    model=mid,
+                    factor=factor,
+                    setting=setting,
+                    files=len(by_design),
+                    fits=len(items),
+                    val_mae=score,
+                    val_mae_sd=sd,
+                    delta=float(np.mean(by_design)),
+                    wins=sum(v < 0 for v in by_design),
+                    ties=sum(v == 0 for v in by_design),
+                    mesh_failures=sum("mesh_failure" in r for r in items),
+                )
+            )
+    return out
 
 
 def center_export_tables(rows):

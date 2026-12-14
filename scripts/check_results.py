@@ -37,6 +37,7 @@ from moe_sdf.evidence import (
     scale_summary,
     scaling_summary,
     selection_tables,
+    sensitivity_table,
     subset_rows,
     summary,
     surface_contrasts,
@@ -283,6 +284,7 @@ def check_secondary(root, main):
     check_tuned(root, history)
     previous.update({s["id"]: s["thing_id"] for s in new["shapes"]})
     check_centers(root, history, previous)
+    check_sensitivity(root, history)
     higher, controls, development = [], [], []
     for name in (
         "kernel_dev",
@@ -403,6 +405,34 @@ def check_tuned(root, history):
             )
         check_csv(
             root / f"{filename}.csv", normal_effect(test["distance"], test["normal"])
+        )
+
+
+def check_sensitivity(root, history):
+    rows = verify_matrix(root, "sensitivity")
+    cfg = config("configs/experiments/sensitivity.yaml")
+    verify_history("sensitivity", history, rows)
+    table = sensitivity_table(rows, cfg)
+    check(
+        len(table) == 17 and all(r["files"] == 5 and r["fits"] == 15 for r in table),
+        "Incomplete one-factor comparison",
+    )
+    check_csv(root / "sensitivity_summary.csv", table)
+    references = {
+        (r["model"], r["id"], r["seed"]): r
+        for source, mid in (("rates_normal", "S3"), ("centers_dev", "L4"))
+        for r in read(root / f"{source}.json")["runs"]
+        if r["model"] == mid and r["config"]["lr"] == cfg["lr"]
+    }
+    jobs_by_key = {r["key"]: r for r in rows}
+    check(len(references) == 30, "Missing default development controls")
+    for (mid, sid, seed), reference in references.items():
+        repeat = jobs_by_key[f"thingi10k-{sid}-{mid}-{seed}"]
+        check(
+            repeat["source_sha256"] == reference["source_sha256"]
+            and repeat["best_step"] == reference["best_step"]
+            and math.isclose(repeat["val_mae"], reference["val_mae"], abs_tol=1e-6),
+            f"Default fit differs from original development result for {repeat['key']}",
         )
 
 

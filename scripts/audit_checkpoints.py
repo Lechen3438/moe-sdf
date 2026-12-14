@@ -27,6 +27,7 @@ STUDIES = (
     "tuned_normal",
     "centers_dev",
     "centers",
+    "sensitivity",
     "clock_distance",
     "clock_normal",
     "clock_centers",

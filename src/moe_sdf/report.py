@@ -41,6 +41,7 @@ from .evidence import (
     scale_summary,
     scaling_summary,
     selection_tables,
+    sensitivity_table,
     subset_rows,
     summary,
     surface_contrasts,
@@ -540,6 +541,7 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         "dev_scale",
         "higher_k",
         "rank_budget",
+        "sensitivity",
         "tuning_distance",
         "tuning_normal",
         "rates_distance",
@@ -616,6 +618,11 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     if all_rows["dev_scale"]:
         tables["scale"] = scale_summary(all_rows["kernel_dev"], all_rows["dev_scale"])
         write_csv(root / "dev_scale_summary.csv", tables["scale"])
+    if all_rows["sensitivity"]:
+        tables["sensitivity"] = sensitivity_table(
+            all_rows["sensitivity"], data["sensitivity"]["config"]
+        )
+        write_csv(root / "sensitivity_summary.csv", tables["sensitivity"])
     if all(all_rows[prefix + arm] for prefix in ("tuning_", "rates_") for arm in ARMS):
         tables["tuning"] = tuning_table(
             {arm: all_rows["tuning_" + arm] + all_rows["rates_" + arm] for arm in ARMS}
@@ -946,6 +953,23 @@ def export_tables(output, tables, ablation):
                         f"| {r['model'].split('@')[0]} | {r['pairs']} | {r['delta']:+.6f} | [{r['low']:+.6f}, {r['high']:+.6f}] | {r['wins']} |"
                     )
             text.append("")
+    if "sensitivity" in tables:
+        text.extend(
+            [
+                "## Development sensitivity with the normal objective",
+                "",
+                "Every row uses the same five development files and three seeds. Differences use the refitted default for the same model, file and seed. Lower validation MAE is better. The zero-weight sampler returns unrelaxed farthest points.",
+                "",
+                "| Model | Factor | Setting | Validation MAE ± SD | Mean change | Wins / ties | Failed meshes |",
+                "|---|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["sensitivity"]:
+            setting = "—" if r["setting"] is None else str(r["setting"])
+            text.append(
+                f"| {r['model']} | {r['factor']} | {setting} | {r['val_mae']:.6f} ± {r['val_mae_sd']:.6f} | {r['delta']:+.6f} | {r['wins']} / {r['ties']} | {r['mesh_failures']} |"
+            )
+        text.append("")
     if "tuning" in tables:
         text.extend(
             [

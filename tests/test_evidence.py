@@ -17,6 +17,7 @@ from moe_sdf.evidence import (
     learning_summary,
     scaling_summary,
     selection_tables,
+    sensitivity_table,
     summary,
     surface_contrasts,
     validation_selection,
@@ -161,8 +162,8 @@ def test_high_resolution_pairs_exclude_projection_and_mismatched_samples():
         resolution=256,
         closed=True,
     )
-    left = dict(shared, model="A", chamfer=0.2, f01=0.8)
-    right = dict(shared, model="B", chamfer=0.3, f01=0.9)
+    left = dict(shared, model="A", chamfer=0.2, f01=0.8, f005=0.7)
+    right = dict(shared, model="B", chamfer=0.3, f01=0.9, f005=0.6)
     data = [
         left,
         right,
@@ -172,6 +173,7 @@ def test_high_resolution_pairs_exclude_projection_and_mismatched_samples():
     output = {r["metric"]: r for r in surface_contrasts(data, [("A", "B")])}
     assert output["chamfer"]["delta"] == pytest.approx(-0.1)
     assert output["f01"]["wins"] == 0
+    assert output["f005"]["wins"] == 1
     assert output["closed_rate"]["ties"] == 1
     with pytest.raises(ValueError, match="samples"):
         surface_contrasts([dict(left, samples=10000), right], [("A", "B")])
@@ -377,3 +379,31 @@ def test_pareto_uses_the_frozen_field_values_and_only_timed_seeds():
     assert not first["pareto_hot_bytes"] and second["pareto_hot_bytes"]
     assert not first["pareto_full_bytes"] and second["pareto_full_bytes"]
     assert first["pareto_batch_ms"] and second["pareto_batch_ms"]
+
+
+def test_sensitivity_rejects_duplicate_mixed_and_test_cells():
+    c = config("configs/experiments/sensitivity.yaml")
+    base = [
+        dict(
+            id="probe",
+            seed=s,
+            model="S3",
+            status="complete",
+            split="validation",
+            config=c,
+            val_mae=0.01,
+        )
+        for s in (0, 1)
+    ]
+    extra = [dict(r, config=dict(c, ell=0.08), val_mae=0.012) for r in base]
+    table = sensitivity_table(base + extra, c)
+    assert table[1]["delta"] == pytest.approx(0.002)
+    assert table[1]["wins"] == 0 and table[0]["ties"] == 1
+    for broken in (
+        extra[:-1],
+        extra + [extra[0]],
+        [dict(r, split="test") for r in extra],
+        [dict(r, config=dict(c, ell=0.08, alpha=0)) for r in extra],
+    ):
+        with pytest.raises(ValueError):
+            sensitivity_table(base + broken, c)
