@@ -247,6 +247,8 @@ def model_config(c):
     """Resolve named model variants before logging, training or restoring them."""
     cfg = dict(c)
     name = cfg["model"]
+    if "model_lrs" in cfg:
+        cfg["lr"] = cfg["model_lrs"][name]
     cfg.setdefault("match_model", "D0")
     cfg.setdefault("box_bound", False)
     if name == "BM":

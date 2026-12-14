@@ -11,7 +11,7 @@ import numpy as np
 import psutil
 import torch
 
-from .attention import make_omega, pack_softmax
+from .attention import PackedKernel, make_omega, pack_kernel, pack_softmax
 from .data import save_json
 from .diagnostics import inference_model
 from .models import make, model_config
@@ -116,20 +116,24 @@ def benchmark(c, name):
             if regular and k != c["k"]:
                 continue
             torch.manual_seed(0)
-            cfg = model_config(dict(c, model=mid, k=k))
+            # L3P is a second deployment of exactly the same initialized L3 field.
+            packed_kernel = mid == "L3P"
+            cfg = model_config(dict(c, model="L3" if packed_kernel else mid, k=k))
             model = make(cfg, 0.9 * n, n).to(device).eval().requires_grad_(False)
+            freeze = PackedKernel if packed_kernel else inference_model
             if regular:
                 build = 0.0
                 cold = 0.0
             else:
-                build_fn = (
-                    model.build_cache
-                    if model.kind == "linear"
-                    else lambda m=model: pack_softmax(m)
-                )
+                if packed_kernel:
+                    build_fn = lambda m=model: pack_kernel(m)
+                elif model.kind == "linear":
+                    build_fn = model.build_cache
+                else:
+                    build_fn = lambda m=model: pack_softmax(m)
                 build = measure(build_fn, c)["median_s"]
-                cold = measure(lambda m=model: inference_model(m), c)["median_s"]
-            hot = inference_model(model)
+                cold = measure(lambda m=model: freeze(m), c)["median_s"]
+            hot = freeze(model)
             stream = io.BytesIO()
             torch.save(hot, stream)
             blob = stream.getvalue()

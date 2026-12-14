@@ -593,3 +593,57 @@ def grid_summary(rows):
                     row[metric], row[metric + "_sd"] = sample_stats(cell, metric)
                 out.append(row)
     return out
+
+
+def inference_summary(rows, *, ranked=False):
+    """Select the columns shared between the timing ledger and each CSV."""
+    fields = [
+        "k",
+        "model",
+        "batch",
+        "gradient",
+        "median_s",
+        "p95_s",
+        "points_s",
+        "build_s",
+        "freeze_s",
+        "load_s",
+        "rss_peak",
+        "rss_delta",
+        "full_bytes",
+        "hot_bytes",
+        "snapshot_bytes",
+        "reference",
+        "speedup",
+        "break_even_batches",
+        "error",
+    ]
+    if ranked:
+        fields.insert(0, "rank")
+    return [{k: r.get(k) for k in fields} for r in rows]
+
+
+def packed_summary(rows):
+    """Compare deployment arithmetic without treating it as another trained method."""
+    output = []
+    for key in (
+        "field",
+        "gradients",
+        "reference_vs_double",
+        "packed_vs_double",
+        "double_field",
+        "double_gradient",
+    ):
+        values = [r[key] for r in rows]
+        count = sum(v["count"] for v in values)
+        output.append(
+            dict(
+                comparison=key,
+                fits=len(rows),
+                count=count,
+                misses=sum(v["misses"] for v in values),
+                maximum=max(v["maximum"] for v in values),
+                mean=sum(v["mean"] * v["count"] for v in values) / count,
+            )
+        )
+    return output

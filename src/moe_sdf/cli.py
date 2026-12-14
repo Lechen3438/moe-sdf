@@ -19,6 +19,19 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor")
     sub.add_parser("frozen-sweep")
+    deploy = sub.add_parser(
+        "export-cache", help="Export a standalone frozen linear field"
+    )
+    deploy.add_argument("--checkpoint", type=Path, required=True)
+    deploy.add_argument("--output", type=Path, required=True)
+    deploy.add_argument(
+        "--packed", action="store_true", help="Normalize rank rows at export"
+    )
+    deploy.add_argument(
+        "--fp64",
+        action="store_true",
+        help="Build and store the entire snapshot in double precision",
+    )
     for name in [
         "smoke",
         "train",
@@ -166,6 +179,40 @@ def main():
             print(
                 json.dumps(
                     evaluate(args.checkpoint, args.split, args.device or "cpu"),
+                    indent=2,
+                )
+            )
+        case "export-cache":
+            import torch
+
+            from .attention import FrozenField, PackedKernel
+
+            if (
+                args.output.resolve() == args.checkpoint.resolve()
+                or args.output.exists()
+            ):
+                parser.error("Choose a new file for the inference snapshot")
+            m, c = restore(args.checkpoint)
+            if getattr(m, "kind", None) != "linear":
+                parser.error(
+                    "Only a linear kernel can be exported as a fixed-size cache"
+                )
+            torch.set_num_threads(c["threads"])
+            if args.fp64:
+                m.double()
+            hot = PackedKernel(m) if args.packed else FrozenField(m)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            torch.save(hot, args.output)
+            print(
+                json.dumps(
+                    dict(
+                        output=str(args.output),
+                        schema=hot.schema,
+                        dtype=str(next(hot.parameters()).dtype),
+                        fingerprint=hot.fingerprint,
+                        tensor_bytes=sum(t.nbytes for t in hot.state_dict().values()),
+                        file_bytes=args.output.stat().st_size,
+                    ),
                     indent=2,
                 )
             )

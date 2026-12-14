@@ -3,7 +3,7 @@ import pytest
 import torch
 import trimesh
 
-from moe_sdf.attention import FrozenField, FrozenSoftmax, make_omega
+from moe_sdf.attention import FrozenField, FrozenSoftmax, PackedKernel, make_omega
 from moe_sdf.config import config
 from moe_sdf.data import normalize, oracle, surface
 from moe_sdf.evaluation import extract
@@ -172,8 +172,40 @@ def test_gradients_and_cache(tmp_path, mid):
     with CheckShapes():
         z = x.float()
         gradient(hot(z), z)
+        fast = PackedKernel(m)
+        gradient(fast(z), z)
     with pytest.raises(ValueError):
         example("B1")[0].build_cache()
+
+
+@pytest.mark.parametrize("mid", ["L0", "L1", "L1O", "L2", "L2I", "L3"])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_packed_kernel_preserves_finite_map(mid, dtype, tmp_path):
+    sizes = []
+    for k in (7, 19, 29):
+        m, x = example(mid, k=k)
+        m = m.to(dtype).eval().requires_grad_(False)
+        m.tau = 1.25
+        x = x.to(dtype).requires_grad_()
+        reference = FrozenField(m)
+        hot = PackedKernel(m)
+        assert hot.fingerprint == reference.fingerprint
+        sizes.append(sum(t.nbytes for t in hot.state_dict().values()))
+        explicit = m(x, path="explicit_kernel")
+        approx = hot(x)
+        tol = (1e-9, 1e-7) if dtype == torch.float64 else (1e-5, 1e-4)
+        torch.testing.assert_close(explicit, approx, atol=tol[0], rtol=tol[1])
+        torch.testing.assert_close(
+            gradient(explicit, x), gradient(approx, x), atol=tol[0], rtol=tol[1]
+        )
+        path = tmp_path / "packed.pt"
+        torch.save(hot, path)
+        original = approx.detach()
+        m.u.add_(1)
+        assert hot.fingerprint != PackedKernel(m).fingerprint
+        torch.testing.assert_close(torch.load(path, weights_only=False)(x), original)
+        torch.testing.assert_close(hot(x), original)
+    assert len(set(sizes)) == 1
 
 
 def test_per_expert_gate_identity_and_export(tmp_path):

@@ -206,21 +206,48 @@ def pack_softmax(source):
     return torch.cat(features, 1), bias, expert_values(source)
 
 
-class FrozenSoftmax(nn.Module):
-    """Pack a separable exact reference into two matrix products. State grows with K."""
+def pack_kernel(source):
+    """Normalize feature rows once. Only the rank-R projections survive export."""
+    if source.kind != "linear":
+        raise ValueError("Expected a fitted linear field")
+    table, offset = source.build_cache()
+    mass = table[:, 0]
+    # Every column has a unit term after centering the key log weights.
+    if not (
+        torch.isfinite(table).all()
+        and torch.isfinite(offset).all()
+        and (mass >= 1).all()
+    ):
+        raise ValueError("Invalid cached feature masses")
+    bias = offset + mass.log()
+    values = (table[:, 1:] / mass[:, None]).contiguous()
+    # Fold the query's content and spatial scales into the projection matrix.
+    # Query-only normalizers cancel over feature rows.
+    projection = source.omega.clone()
+    d = source.keys.size(1)
+    projection[:, :d] /= math.sqrt(source.tau)
+    if source.ell is not None:
+        scale = source.ell.mean()
+        if source.feature_type == "landmark":
+            projection[:, d:] *= 2 / scale.square()
+        else:
+            projection[:, d : d + 3] /= scale
+            if source.per_expert_gate:
+                projection[:, -1] /= math.sqrt(2.0) * scale
+    return projection, bias, values
 
-    def __init__(self, source):
+
+class _PackedProjection(nn.Module):
+    """The same query computation for K exact experts or R cached feature rows."""
+
+    def __init__(self, source, factors):
         super().__init__()
-        if source.kind != "separable_softmax" or source.gate_kernel != "gaussian":
-            raise ValueError(
-                "Expected a separable softmax model with Gaussian or no gating"
-            )
         self.query = copy.deepcopy(source.query)
         self.basis = copy.deepcopy(source.basis)
         self.chunk = source.chunk
         self.adaptive = source.per_expert_gate
         self.spatial = source.ell is not None
-        keys, bias, values = pack_softmax(source)
+        keys, bias, values = factors
         self.register_buffer("keys", keys.detach())
         self.register_buffer("bias", bias.detach() if bias is not None else None)
         self.register_buffer("values", values.detach())
@@ -241,3 +268,24 @@ class FrozenSoftmax(nn.Module):
         if len(x) <= self.chunk:
             return self._block(x)
         return torch.cat([self._block(z) for z in x.split(self.chunk)])
+
+
+class FrozenSoftmax(_PackedProjection):
+    """Pack a separable exact reference into two matrix products. State grows with K."""
+
+    def __init__(self, source):
+        if source.kind != "separable_softmax" or source.gate_kernel != "gaussian":
+            raise ValueError(
+                "Expected a separable softmax model with Gaussian or no gating"
+            )
+        super().__init__(source, pack_softmax(source))
+
+
+class PackedKernel(_PackedProjection):
+    """Evaluate the same finite kernel with softmax over R features, independent of K."""
+
+    schema = 2
+
+    def __init__(self, source):
+        super().__init__(source, pack_kernel(source))
+        self.fingerprint = fingerprint(source)

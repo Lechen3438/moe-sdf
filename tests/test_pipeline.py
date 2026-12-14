@@ -106,3 +106,40 @@ def test_smoke_leaves_published_files_untouched(tmp_path, monkeypatch):
     assert len(rows) == 2 and all(r["mae"] < r["constant"] for r in rows)
     assert all((Path(r["output"]) / "best.pt").is_file() for r in rows)
     assert Path("output/smoke/tables.md").is_file()
+
+
+def test_export_cache_is_standalone_and_preserves_input(tmp_path, monkeypatch):
+    import sys
+
+    from moe_sdf.cli import main
+    from moe_sdf.data import digest
+
+    c = config("configs/experiments/smoke.yaml")
+    c.update(id="sphere", dataset="synthetic", model="L3", seed=8, steps=3, validate=3)
+    monkeypatch.chdir(tmp_path)
+    prepare("synthetic", None, None, c["data"])
+    fit(c, Path("example"))
+    path = Path("example/best.pt")
+    before = digest(path)
+    model, _ = restore(path)
+    for packed in (False, True):
+        dest = Path("deploy") / f"{packed}.pt"
+        args = [
+            "moe-sdf",
+            "export-cache",
+            "--checkpoint",
+            str(path),
+            "--output",
+            str(dest),
+        ]
+        if packed:
+            args.extend(["--packed", "--fp64"])
+            model.double()
+        monkeypatch.setattr(sys, "argv", args)
+        main()
+        snapshot = torch.load(dest, weights_only=False)
+        x = torch.rand(4, 3, dtype=next(model.parameters()).dtype)
+        torch.testing.assert_close(snapshot(x), model(x))
+        with pytest.raises(SystemExit):
+            main()
+    assert digest(path) == before

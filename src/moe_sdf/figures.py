@@ -26,15 +26,19 @@ FAMILY = {
     "SF": "#798D38",
     "L2": GOLD,
     "L3": TEAL,
+    "L3P": "#693A89",
 }
 NAMES = {
     "B0": "Regular MLP",
     "BM": "Matched MLP",
     "S0": "Content only",
+    "SNoPlane": "No tangent",
+    "SFix": "Fixed scale",
     "SR": "Random anchors",
     "SF": "Farthest points",
     "S1": "Shared scale",
-    "S2": "Local scales",
+    "S2": "Spacing start",
+    "S3": "Equal start",
     "L1": "IID features",
     "L1O": "Orthogonal",
     "L2I": "Local + IID",
@@ -101,12 +105,18 @@ def common_key(fig, handles, columns=3, y=1.02):
 
 
 def headline(tables, path):
-    rows = {r["model"]: r for r in tables["main"] if r["runs"]}
-    box = {r["model"]: r for r in tables["bounded"] if r["runs"]}
+    rows = {
+        r["model"]: r for r in tables["main"] + tables.get("controls", []) if r["runs"]
+    }
+    box = {
+        r["model"]: r
+        for r in tables["bounded"] + tables.get("controls_bounded", [])
+        if r["runs"]
+    }
     models = [m for m in NAMES if m in rows and m in box]
     if not models:
         return
-    with sheet(path, 1, 3, (10.7, 5.0), sharey=True) as (fig, axes):
+    with sheet(path, 1, 3, (10.7, 5.9), sharey=True) as (fig, axes):
         fig.subplots_adjust(wspace=0.21, left=0.14, right=0.98, bottom=0.1, top=0.87)
         y = np.arange(len(models))[::-1]
         for idx, (ax, key, mul, title) in enumerate(
@@ -124,7 +134,7 @@ def headline(tables, path):
             tidy(ax, title, True)
             for j, mid in zip(y, models):
                 a, b = rows[mid][key] * mul, box[mid][key] * mul
-                if mid in ("L3", "S1"):
+                if mid in ("L3", "S3"):
                     ax.axhspan(
                         j - 0.39,
                         j + 0.39,
@@ -401,9 +411,9 @@ def timing_plot(rows, path):
             tidy(ax, title)
             for mid, marker in [
                 ("S1", "o-"),
-                ("S2", "s--"),
-                ("L2", "^--"),
+                ("S3", "s--"),
                 ("L3", "D-"),
+                ("L3P", "^--"),
             ]:
                 cell = sorted(
                     [
@@ -433,7 +443,9 @@ def timing_plot(rows, path):
 
 
 def tradeoff_plot(tables, path):
-    raw = {r["model"]: r for r in tables["main"]}
+    raw = {r["model"]: r for r in tables["main"] + tables.get("controls", [])}
+    if "packed_metrics" in tables:
+        raw["L3P"] = tables["packed_metrics"]
     cells = [
         r
         for r in tables["timings"]
@@ -469,7 +481,7 @@ def tradeoff_plot(tables, path):
                     x,
                     y,
                     color=color(mid),
-                    marker="o" if mid[0] != "L" else "D",
+                    marker=("^" if mid == "L3P" else "o" if mid[0] != "L" else "D"),
                     s=54,
                     lw=0.75,
                     edgecolor="white",
@@ -600,7 +612,120 @@ def learning_plot(rows, path):
                     )
 
 
+def capacity_plot(tables, path):
+    """Show accuracy and resource use as the landmark rank changes at K=512."""
+    scores = {v["model"]: v for v in tables["rank_budget"]}
+    timings = {
+        (v["model"], v["rank"]): v
+        for v in tables["capacity_timings"]
+        if not v["gradient"] and v["batch"] == 1024 and "error" not in v
+    }
+    ranks = (128, 256, 512)
+    methods = (("S1", "o-"), ("L3", "D--"), ("L3P", "^-"))
+    if any((m, r) not in timings for m, _ in methods for r in ranks):
+        return
+    with sheet(path, 1, 3, (11.4, 3.55)) as (fig, axes):
+        fig.subplots_adjust(wspace=0.3, top=0.86, bottom=0.16)
+        for ax, key, title, scale in zip(
+            axes,
+            ("mae", "hot_bytes", "median_s"),
+            ("Test MAE × 1,000", "Frozen tensor state (kB)", "1,024 queries (ms)"),
+            (1000, 0.001, 1000),
+        ):
+            tidy(ax, title)
+            for mid, fmt in methods:
+                if key == "mae":
+                    if mid == "L3P":
+                        continue
+                    ys = [
+                        scores["S1" if mid == "S1" else f"L3-R{r}"][key] * scale
+                        for r in ranks
+                    ]
+                else:
+                    ys = [timings[mid, r][key] * scale for r in ranks]
+                ax.plot(ranks, ys, fmt, c=color(mid), label=mid, lw=1.9, ms=5)
+            log_ticks(ax, ranks, "Feature rank R")
+            ax.margins(x=0.13, y=0.13)
+        common_key(fig, axes[-1].get_legend_handles_labels()[0])
+
+
+def normal_plot(tables, path):
+    """Display the rate selection and both held-out arms without sharing scales."""
+    models = ["B0", "S1", "S3", "L3"]
+    arms = [
+        ("distance", "Distance + Eikonal", BLUE, "o"),
+        ("normal", "Add surface normals", TEAL, "D"),
+    ]
+    with sheet(path, 1, 3, (11.8, 3.8)) as (fig, axes):
+        fig.subplots_adjust(wspace=0.37, top=0.85, bottom=0.15)
+        for arm, title, col, marker in arms:
+            ax = axes[0] if arm == "distance" else axes[1]
+            tidy(ax, title + "   ·   development")
+            for mid, line in zip(models, ["o-", "s--", "^-", "D-"]):
+                vals = [
+                    r for r in tables["tuning"] if r["arm"] == arm and r["model"] == mid
+                ]
+                ax.plot(
+                    [r["lr"] * 1000 for r in vals],
+                    [r["val_mae"] * 1000 for r in vals],
+                    line,
+                    color=color(mid),
+                    ms=4.7,
+                    label=mid,
+                    lw=1.5,
+                )
+                best = next(r for r in vals if r["selected"])
+                ax.scatter(
+                    best["lr"] * 1000,
+                    best["val_mae"] * 1000,
+                    s=104,
+                    facecolor="none",
+                    edgecolor=color(mid),
+                )
+            ax.set_xscale("log", base=2)
+            ax.set_xticks([1, 2, 4, 6, 8, 16], labels=["1", "2", "4", "6", "8", "16"])
+            ax.set_xlabel("Initial learning rate × 1,000")
+            ax.margins(x=0.09, y=0.12)
+        lo = min(ax.get_ylim()[0] for ax in axes[:2])
+        hi = max(ax.get_ylim()[1] for ax in axes[:2])
+        for ax in axes[:2]:
+            ax.set_ylim(lo, hi)
+            ax.set_ylabel("Validation MAE × 1,000")
+        ax = axes[-1]
+        tidy(ax, "Held-out queries   ·   30 designs")
+        scores = [
+            {r["model"]: 1000 * r["mae"] for r in tables[f"tuned_{arm}"]}
+            for arm, *_ in arms
+        ]
+        for j, mid in enumerate(models):
+            ax.plot([j - 0.10, j + 0.10], [s[mid] for s in scores], color=MUTE, lw=1.3)
+        for side, (arm, title, col, marker) in enumerate(arms):
+            ax.scatter(
+                np.arange(4) + (side - 0.5) * 0.20,
+                [scores[side][mid] for mid in models],
+                color=col,
+                marker=marker,
+                s=44,
+                edgecolor="white",
+                lw=0.65,
+                zorder=3,
+                label=title,
+            )
+        ax.set_xticks(np.arange(4), models)
+        ax.set_ylabel("Test MAE × 1,000")
+        ax.set_xlabel("Field")
+        ax.margins(x=0.16, y=0.12)
+        common_key(
+            fig,
+            axes[0].get_legend_handles_labels()[0] + ax.get_legend_handles_labels()[0],
+            6,
+            1.0,
+        )
+
+
 def plot_study(tables, folder):
+    if "capacity_timings" in tables and "rank_budget" in tables:
+        capacity_plot(tables, folder / "capacity.png")
     if "bounded" in tables:
         headline(tables, folder / "quality.png")
         forest(tables, folder / "paired.png")
@@ -611,6 +736,8 @@ def plot_study(tables, folder):
         scale_plot(tables["scale"], folder / "anchor_count.png")
     if tables.get("learning"):
         learning_plot(tables["learning"], folder / "training.png")
+    if all(key in tables for key in ("tuning", "tuned_distance", "tuned_normal")):
+        normal_plot(tables, folder / "normal_control.png")
     if all(
         k in tables
         for k in (

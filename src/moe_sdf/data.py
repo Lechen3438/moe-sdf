@@ -43,8 +43,11 @@ ADAPTERS = {
     "thingi10k": Thingi10KAdapter,
     "thingi10k_confirm": Thingi10KAdapter,
     "thingi10k_replication": Thingi10KAdapter,
+    "thingi10k_normals": Thingi10KAdapter,
 }
-AUDITED_DATASETS = frozenset({"thingi10k_confirm", "thingi10k_replication"})
+AUDITED_DATASETS = frozenset(
+    {"thingi10k_confirm", "thingi10k_replication", "thingi10k_normals"}
+)
 
 
 def normalize(mesh: trimesh.Trimesh, strict: bool = True):

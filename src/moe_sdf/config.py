@@ -1,5 +1,6 @@
 """Compose experiment overrides with validated defaults."""
 
+import math
 from pathlib import Path
 
 import yaml
@@ -10,10 +11,22 @@ def config(path):
     overrides = yaml.safe_load(Path(path).read_text())
     if "extends" in overrides:
         c = config(Path(path).with_name(overrides.pop("extends") + ".yaml"))
-    unknown = overrides.keys() - c.keys() - {"lr_schedule"}
+    unknown = overrides.keys() - c.keys() - {"lr_schedule", "model_lrs"}
     if unknown:
         raise ValueError(f"Unknown options: {unknown}")
     c.update(overrides)
+    if "model_lrs" in c:
+        rates = c["model_lrs"]
+        if (
+            not isinstance(rates, dict)
+            or set(rates) != set(c["models"])
+            or any(
+                type(rate) not in (int, float) or not math.isfinite(rate) or rate <= 0
+                for rate in rates.values()
+            )
+            or any("lr" in axis for axis in c["sweep"].values())
+        ):
+            raise ValueError("Each model needs one positive fixed learning rate")
     policy = c.get("lr_schedule", "steps")
     if policy not in ("elapsed", "steps"):
         raise ValueError("Select steps or elapsed for lr_schedule")
@@ -36,6 +49,22 @@ def config(path):
     ):
         if type(c[key]) != int or c[key] <= 0:
             raise ValueError(f"Invalid {key}")
+    if (
+        not isinstance(c["weights"], list)
+        or len(c["weights"]) != 4
+        or any(
+            type(w) not in (int, float) or not math.isfinite(w) or w < 0
+            for w in c["weights"]
+        )
+        or not any(c["weights"])
+    ):
+        raise ValueError(
+            "Expected four nonnegative loss weights with at least one active term"
+        )
+    if any(c["weights"][1:]) and (
+        type(c["eik_points"]) is not int or c["eik_points"] < 1
+    ):
+        raise ValueError("Additional supervision requires positive probe counts")
     if c["gate_mode"] not in ("shared", "per_expert", "adaptive"):
         raise ValueError(f"Invalid gate_mode: {c['gate_mode']}")
     if c["gate_kernel"] not in ("gaussian", "cauchy"):

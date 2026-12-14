@@ -49,7 +49,11 @@ def replay(shape_id, model, seed, study="main"):
         or item["source_sha256"] != expected["source_sha256"]
     ):
         raise ValueError("Source hashes differ from the published record")
-    root = Path("output/replay") / key
+    # Configurations with different losses can use the same data, model and seed.
+    root = Path("output/replay")
+    if study != "main":
+        root /= study
+    root /= key
     (root / "manifests").mkdir(parents=True, exist_ok=True)
     copyfile(source, root / source)
     pool = Path("data") / ds
@@ -87,7 +91,16 @@ def replay(shape_id, model, seed, study="main"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--study", choices=["main", "controls", "replication", "subset"], default="main"
+        "--study",
+        choices=[
+            "main",
+            "controls",
+            "replication",
+            "subset",
+            "tuned_distance",
+            "tuned_normal",
+        ],
+        default="main",
     )
     parser.add_argument("--shape-id", default="311329")
     parser.add_argument("--model", default="L3")

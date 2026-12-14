@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 
 from moe_sdf.data import digest, save_json
-from moe_sdf.evidence import check_curve
+from moe_sdf.evidence import check_curve, group
 from moe_sdf.models import model_config
 
 STUDIES = (
@@ -19,6 +19,14 @@ STUDIES = (
     "rank_budget",
     "controls",
     "replication",
+    "tuning_distance",
+    "tuning_normal",
+    "rates_distance",
+    "rates_normal",
+    "tuned_distance",
+    "tuned_normal",
+    "clock_distance",
+    "clock_normal",
     "matched_time",
 )
 
@@ -86,6 +94,7 @@ def audit_study(name: str) -> dict:
                 or not all(
                     k in state for k in ("optimizer", "scheduler", "rng", "cpu_rng")
                 )
+                or (any(row["config"]["weights"][2:]) and "surface_rng" not in state)
             ):
                 raise ValueError(f"Invalid restart state for {key}")
         if embedded[0] != embedded[1]:
@@ -98,6 +107,22 @@ def audit_study(name: str) -> dict:
             curve=curve,
         )
     return dict(sources=sources, runs=records)
+
+
+def audit_extractions(name: str, primary: dict) -> None:
+    """Tie every mesh-only control to the specific weights that generated it."""
+    data = read(Path("results") / f"{name}.json")
+    for key, rows in group(data["rows"], "key").items():
+        base = Path("runs") / name / key
+        info = read(base / "metrics.json")
+        if info["sha256"] != primary[key]["best_sha256"] or info["rows"] != rows:
+            raise ValueError(f"Mismatched {name} extraction for {key}")
+        for row in rows:
+            if "mesh_failure" not in row:
+                path = base / f"{row['resolution']}-{row['variant']}.ply"
+                if not path.is_file() or path.stat().st_size == 0:
+                    raise ValueError(f"Expected a nonempty mesh at {path}")
+    print(name, len(data["rows"]), "extraction records verified", flush=True)
 
 
 def main():
@@ -115,6 +140,8 @@ def main():
         history[name] = audit_study(name)
         print(name, len(history[name]["runs"]), "fits verified", flush=True)
     if not args.study:
+        for name in ("box_grid", "resolution"):
+            audit_extractions(name, history["main"]["runs"])
         save_json(Path("results/training_history.json"), history)
 
 

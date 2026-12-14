@@ -20,8 +20,13 @@ from moe_sdf.evidence import (
     comparisons,
     grid_summary,
     group,
+    inference_summary,
     learning_summary,
+    packed_summary,
     rank_tables,
+    routing_summary,
+    sampler_summary,
+    scale_summary,
     selection_tables,
     subset_rows,
     summary,
@@ -29,6 +34,13 @@ from moe_sdf.evidence import (
 )
 from moe_sdf.matrix import jobs
 from moe_sdf.models import model_config
+from moe_sdf.tuning import (
+    ARMS,
+    TUNED_CONTRASTS,
+    frozen_rates,
+    normal_effect,
+    tuning_table,
+)
 
 
 def check(condition, message):
@@ -212,6 +224,11 @@ def check_main(root):
         root / "bounded.csv", summary([as_bounded(r) for r in rows], extended=True)
     )
     check_csv(root / "main_paired.csv", comparisons(rows))
+    check_csv(root / "sampling.csv", sampler_summary(rows))
+    check_csv(root / "routing.csv", routing_summary(rows))
+    check_csv(
+        root / "main_by_category.csv", summary(rows, category=True, extended=True)
+    )
     return rows
 
 
@@ -247,7 +264,14 @@ def check_secondary(root, main):
     check(
         previous == rep["previous_designs"], "Incomplete exclusion list for replication"
     )
-    higher, controls = [], []
+    previous.update({s["id"]: s["thing_id"] for s in rep["shapes"]})
+    new = check_cohort(root, "thingi10k_normals", 6)
+    check(
+        len(previous) == 85 and previous == new["previous_designs"],
+        "Incomplete exclusions for normal supervision",
+    )
+    check_tuned(root, history)
+    higher, controls, development = [], [], []
     for name in (
         "kernel_dev",
         "dev_scale",
@@ -263,8 +287,17 @@ def check_secondary(root, main):
         if name in ("kernel_dev", "controls", "replication", "subset", "matched_time"):
             base = subset_rows(main, rows) if name == "subset" else rows
             check_csv(root / f"{name}_summary.csv", summary(base, extended=True))
+        if name == "kernel_dev":
+            development = rows
+        if name == "dev_scale":
+            check_csv(root / "dev_scale_summary.csv", scale_summary(development, rows))
         if name == "controls":
             controls = rows
+            check_csv(root / "controls_routing.csv", routing_summary(rows))
+            check_csv(
+                root / "controls_bounded.csv",
+                summary([as_bounded(r) for r in rows], extended=True),
+            )
             check_csv(
                 root / "controls_paired.csv",
                 comparisons(main + rows, CONTROL_CONTRASTS, projected=False),
@@ -308,6 +341,98 @@ def check_secondary(root, main):
             )
             for table, values in tables.items():
                 check_csv(root / f"{table}.csv", values)
+    check_packed(root, main, history)
+    check_frozen(root, main)
+    check_benchmarks(root)
+    print("Validation histories", sum(len(d["runs"]) for d in history.values()), "fits")
+
+
+def check_tuned(root, history):
+    development = {}
+    for arm in ARMS:
+        development[arm] = []
+        for prefix in ("tuning", "rates"):
+            name = f"{prefix}_{arm}"
+            rows = verify_matrix(root, name)
+            verify_history(name, history, rows)
+            development[arm].extend(rows)
+    table = tuning_table(development)
+    check_csv(root / "tuning.csv", table)
+    shapes = read(Path("manifests/thingi10k_normals.json"))["shapes"]
+    for prefix, count, filename in (
+        ("tuned", 360, "normal_effect"),
+        ("clock", 40, "clock_effect"),
+    ):
+        test = {}
+        for arm in ARMS:
+            rates = frozen_rates(table, arm)
+            name = prefix + "_" + arm
+            runs = test[arm] = verify_matrix(root, name)
+            verify_history(name, history, runs)
+            expected_ids = {
+                r["id"] for i, r in enumerate(shapes) if prefix == "tuned" or i % 6 < 2
+            }
+            check(
+                len(runs) == count
+                and {r["id"] for r in runs} == expected_ids
+                and all(
+                    r["config"]["lr"] == rates[r["model"]]
+                    and r["config"]["weights"]
+                    == [1, 0.1, 0, 0.01 if arm == "normal" else 0]
+                    for r in runs
+                ),
+                f"Development choice or supervision changed in {name}",
+            )
+            check_csv(root / f"{name}_summary.csv", summary(runs, extended=True))
+            check_csv(
+                root / f"{name}_paired.csv",
+                comparisons(runs, TUNED_CONTRASTS, projected=False),
+            )
+        check_csv(
+            root / f"{filename}.csv", normal_effect(test["distance"], test["normal"])
+        )
+
+
+def check_packed(root, main, history):
+    packed = read(root / "packed_export.json")["rows"]
+    base = {r["key"]: r for r in main if r["model"] == "L3"}
+    check(
+        len(packed) == len(base) == 150 and set(base) == {s["key"] for s in packed},
+        "Packed audit coverage mismatch",
+    )
+    for r in packed:
+        key = r["key"]
+        check(
+            r["source"] == base[key]["fingerprint"]
+            and r["best_sha256"] == history["main"]["runs"][key]["best_sha256"]
+            and r["queries"] == r["field"]["count"] == 40000
+            and r["gradient_points"] == r["double_field"]["count"] == 20000
+            and all(
+                r[k]["count"] == 60000
+                for k in (
+                    "gradients",
+                    "double_gradient",
+                    "packed_vs_double",
+                    "reference_vs_double",
+                )
+            )
+            and r["field"]["misses"]
+            == r["double_gradient"]["misses"]
+            == r["double_field"]["misses"]
+            == 0,
+            f"Invalid packed deployment result for {key}",
+        )
+    check_csv(root / "packed_export_summary.csv", packed_summary(packed))
+    print(
+        "Packed export    ",
+        len(packed),
+        "fits,",
+        sum(r["volume_flips"] for r in packed),
+        "occupancy changes",
+    )
+
+
+def check_frozen(root, main):
     frozen = read(root / "frozen_features.json")["rows"]
     check(
         len(frozen)
@@ -389,6 +514,10 @@ def check_secondary(root, main):
             and all(r["samples"] == 100000 for r in rows),
             f"Wrong grid settings for {key}",
         )
+
+
+def check_benchmarks(root):
+    primary, ranked = [], []
     for name in ("inference", "dense_inference", "rank256", "rank512"):
         bench = read(root / f"{name}.json")
         c = bench["config"]
@@ -413,12 +542,50 @@ def check_secondary(root, main):
             all("error" not in r and r["median_s"] > 0 for r in bench["rows"]),
             "Unsuccessful timing in " + name,
         )
-        for m in set(c["models"]) & {"L2", "L3"}:
+        index = {
+            (r["model"], r["k"], r["batch"], r["gradient"]): r for r in bench["rows"]
+        }
+        for (mid, k, b, g), r in index.items():
+            check(
+                r["median_s"] <= r["p95_s"]
+                and math.isclose(r["points_s"], b / r["median_s"])
+                and 0 < r["hot_bytes"] < r["snapshot_bytes"]
+                and 0 <= r["rss_delta"] <= r["rss_peak"],
+                f"Invalid throughput, latency or storage in {name} for {mid}",
+            )
+            if not mid.startswith("L"):
+                continue
+            exact = "S2" if mid == "L2" else "S1"
+            ref = index[exact, k, b, g]
+            gain = ref["median_s"] - r["median_s"]
+            matched = r["break_even_batches"] is None
+            if gain > 0:
+                matched = math.isclose(
+                    r["break_even_batches"],
+                    max(0, r["build_s"] - ref["build_s"]) / gain,
+                )
+            check(
+                matched
+                and r["reference"] == exact
+                and math.isclose(r["speedup"], ref["median_s"] / r["median_s"]),
+                f"Incorrect timing reference in {name} for {mid}",
+            )
+        if name in ("inference", "dense_inference"):
+            primary.extend(bench["rows"])
+        if name != "dense_inference":
+            ranked.extend(
+                dict(rank=c["rank"], **r)
+                for r in bench["rows"]
+                if r["k"] == 512 and r["model"] in ("L3", "L3P", "S1")
+            )
+        for m in set(c["models"]) & {"L2", "L3", "L3P"}:
             check(
                 len({r["hot_bytes"] for r in bench["rows"] if r["model"] == m}) == 1,
                 "Export size changed with K",
             )
         print(f"{name:16} {len(cells):4} timing cells")
+    check_csv(root / "inference_summary.csv", inference_summary(primary))
+    check_csv(root / "rank_inference.csv", inference_summary(ranked, ranked=True))
 
 
 def main():

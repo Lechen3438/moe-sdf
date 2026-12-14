@@ -87,7 +87,7 @@ def download(root, filename, expected=None):
     return sha
 
 
-def confirmation(root, rows, clean, *, replication=False):
+def confirmation(root, rows, clean, *, replication=False, normal_control=False):
     import numpy as np
 
     from moe_sdf.data import Thingi10KAdapter, normalize
@@ -95,10 +95,14 @@ def confirmation(root, rows, clean, *, replication=False):
     source = csv.DictReader(io.StringIO(fetch("metadata/input_summary.csv").decode()))
     design = {row["ID"]: row["Thing ID"] for row in source}
     previous = ["thingi10k"]
-    if replication:
+    if replication or normal_control:
         previous.append("thingi10k_confirm")
     per_band = 4 if replication else 10
     salt = "replication-v1/" if replication else "confirm-v1/"
+    if normal_control:
+        previous.append("thingi10k_replication")
+        per_band = 6
+        salt = "normal-control-v1/"
     prior_ids = {}
     signatures = []
 
@@ -172,10 +176,17 @@ def main():
     cohort.add_argument(
         "--replication", action="store_true", help="Fetch 20 new replication designs"
     )
+    cohort.add_argument(
+        "--normal-control",
+        action="store_true",
+        help="Fetch 30 new normal-control designs",
+    )
     args = parser.parse_args()
     name = "thingi10k_confirm" if args.confirm else "thingi10k"
     if args.replication:
         name = "thingi10k_replication"
+    if args.normal_control:
+        name = "thingi10k_normals"
     root = Path("data") / name
     root.mkdir(parents=True, exist_ok=True)
     path = Path("manifests") / (name + ".json")
@@ -186,8 +197,14 @@ def main():
     else:
         rows, clean = eligible()
         manifest = (
-            confirmation(root, rows, clean, replication=args.replication)
-            if args.confirm or args.replication
+            confirmation(
+                root,
+                rows,
+                clean,
+                replication=args.replication,
+                normal_control=args.normal_control,
+            )
+            if args.confirm or args.replication or args.normal_control
             else original(rows, clean)
         )
         path.parent.mkdir(parents=True, exist_ok=True)

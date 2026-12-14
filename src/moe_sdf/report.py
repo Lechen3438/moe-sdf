@@ -24,8 +24,10 @@ from .evidence import (
     comparisons,
     grid_summary,
     group,
+    inference_summary,
     learning_summary,
     matched_fits,
+    packed_summary,
     rank_tables,
     routing_summary,
     sampler_summary,
@@ -35,6 +37,7 @@ from .evidence import (
     summary,
     sweep_summary,
 )
+from .tuning import ARMS, TUNED_CONTRASTS, normal_effect, tuning_table
 
 BLUE = "#1d5377"
 TEAL = "#008b81"
@@ -483,6 +486,10 @@ STUDIES = [
     ("main", "Independent designs at 1,000 updates"),
     ("controls", "Follow-up controls on the 50 primary designs"),
     ("replication", "Replication on 20 new designs"),
+    ("tuned_distance", "Distance supervision on 30 additional designs"),
+    ("tuned_normal", "Distance and normal supervision on the same 30 designs"),
+    ("clock_distance", "Five seconds with tuned distance supervision"),
+    ("clock_normal", "Five seconds with tuned normal supervision"),
     ("subset", "Conditional experts and controls on the same ten designs"),
     ("matched_time", "Five-second fits on the ten-design subset"),
     ("kernel_dev", "Feature selection on the five development objects"),
@@ -500,6 +507,10 @@ PAIRS = {
     "matched_time": TIME_CONTRASTS,
     "controls": CONTROL_CONTRASTS,
     "replication": REPLICATION_CONTRASTS,
+    "tuned_distance": TUNED_CONTRASTS,
+    "tuned_normal": TUNED_CONTRASTS,
+    "clock_distance": TUNED_CONTRASTS,
+    "clock_normal": TUNED_CONTRASTS,
     "subset": SUBSET_CONTRASTS,
 }
 
@@ -515,6 +526,10 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         "dev_scale",
         "higher_k",
         "rank_budget",
+        "tuning_distance",
+        "tuning_normal",
+        "rates_distance",
+        "rates_normal",
     ]
     data = {name: read(root, name) for name in names}
     all_rows = {name: d.get("runs", []) for name, d in data.items()}
@@ -585,6 +600,33 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     if all_rows["dev_scale"]:
         tables["scale"] = scale_summary(all_rows["kernel_dev"], all_rows["dev_scale"])
         write_csv(root / "dev_scale_summary.csv", tables["scale"])
+    if all(all_rows[prefix + arm] for prefix in ("tuning_", "rates_") for arm in ARMS):
+        tables["tuning"] = tuning_table(
+            {arm: all_rows["tuning_" + arm] + all_rows["rates_" + arm] for arm in ARMS}
+        )
+        write_csv(root / "tuning.csv", tables["tuning"])
+    if all(all_rows["tuned_" + arm] for arm in ARMS):
+        tables["normal_effect"] = normal_effect(
+            all_rows["tuned_distance"], all_rows["tuned_normal"]
+        )
+        write_csv(root / "normal_effect.csv", tables["normal_effect"])
+    if all(all_rows["clock_" + arm] for arm in ARMS):
+        tables["clock_effect"] = normal_effect(
+            all_rows["clock_distance"], all_rows["clock_normal"]
+        )
+        write_csv(root / "clock_effect.csv", tables["clock_effect"])
+    if all_rows["controls"]:
+        tables["controls_bounded"] = summary(
+            [as_bounded(r) for r in all_rows["controls"]], extended=True
+        )
+        tables["controls_routing"] = routing_summary(all_rows["controls"])
+        for key in ("controls_bounded", "controls_routing"):
+            write_csv(root / f"{key}.csv", tables[key])
+    packed = read(root, "packed_export").get("rows")
+    if packed:
+        tables["packed_export"] = packed_summary(packed)
+        tables["packed_metrics"] = summary(packed)[0]
+        write_csv(root / "packed_export_summary.csv", tables["packed_export"])
     if all_rows["higher_k"]:
         extra = anchor_tables(primary, all_rows["higher_k"])
         if all_rows["rank_budget"]:
@@ -615,66 +657,15 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             dict(rank=study["config"]["rank"], **row)
             for study in (timings, *capacities)
             for row in study["rows"]
-            if row["k"] == 512 and row["model"] in ("S1", "L3")
+            if row["k"] == 512 and row["model"] in ("S1", "L3", "L3P")
         ]
         tables["capacity_timings"] = timings_by_rank
         write_csv(
-            root / "rank_inference.csv",
-            [
-                {
-                    k: row.get(k)
-                    for k in (
-                        "rank",
-                        "k",
-                        "model",
-                        "batch",
-                        "gradient",
-                        "median_s",
-                        "p95_s",
-                        "points_s",
-                        "build_s",
-                        "load_s",
-                        "hot_bytes",
-                        "speedup",
-                        "break_even_batches",
-                        "error",
-                    )
-                }
-                for row in timings_by_rank
-            ],
+            root / "rank_inference.csv", inference_summary(timings_by_rank, ranked=True)
         )
     if timings:
         tables["timings"] = timings["rows"] + dense.get("rows", [])
-        write_csv(
-            root / "inference_summary.csv",
-            [
-                {
-                    k: row.get(k)
-                    for k in (
-                        "k",
-                        "model",
-                        "batch",
-                        "gradient",
-                        "median_s",
-                        "p95_s",
-                        "points_s",
-                        "build_s",
-                        "freeze_s",
-                        "load_s",
-                        "rss_peak",
-                        "rss_delta",
-                        "full_bytes",
-                        "hot_bytes",
-                        "snapshot_bytes",
-                        "reference",
-                        "speedup",
-                        "break_even_batches",
-                        "error",
-                    )
-                }
-                for row in tables["timings"]
-            ],
-        )
+        write_csv(root / "inference_summary.csv", inference_summary(tables["timings"]))
     plot_study(tables, folder)
     if primary:
         design_plot(primary, folder / "designs.png")
@@ -697,7 +688,7 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
                 rows=len(items),
                 extraction_failures=sum("mesh_failure" in r for r in items),
             )
-            for name in ("resolution", "box_grid", "frozen_features")
+            for name in ("resolution", "box_grid", "frozen_features", "packed_export")
             if (items := read(root, name).get("rows"))
         }
         save_json(root / "run_plan.json", plan)
@@ -819,6 +810,13 @@ def export_tables(output, tables, ablation):
                     "",
                 ]
             )
+        if name in ("tuned_distance", "tuned_normal"):
+            text.extend(
+                [
+                    "These fits use rates selected by development validation for each model and loss. The normal arm adds 64 oriented surface samples per update. Both arms have the same distance and Eikonal draws.",
+                    "",
+                ]
+            )
         if name == "converged_multi":
             text.extend(
                 [
@@ -871,6 +869,55 @@ def export_tables(output, tables, ablation):
                     f"| {r['designs']} | {r['selected_s1']} / {r['selected_s2']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {r['closed']} / {r['decisions']} | {fmt(r['train_s'], 2)} |"
                 )
             text.append("")
+        if name == "tuned_normal" and "normal_effect" in tables:
+            text.extend(
+                [
+                    "### Paired effect of normal supervision with retuning",
+                    "",
+                    "Differences are normal supervision minus distance supervision for the same model, design and seed.",
+                    "",
+                    "| Model | Matched fits | MAE difference | 95% interval | Wins |",
+                    "|---|---:|---:|---:|---:|",
+                ]
+            )
+            for r in tables["normal_effect"]:
+                if r["metric"] == "mae":
+                    text.append(
+                        f"| {r['model'].split('@')[0]} | {r['pairs']} | {r['delta']:+.6f} | [{r['low']:+.6f}, {r['high']:+.6f}] | {r['wins']} |"
+                    )
+            text.append("")
+    if "tuning" in tables:
+        text.extend(
+            [
+                "## Development selection for the 30-design comparison",
+                "",
+                "All 48 cells use five development files and three seeds. The selected rate minimizes the mean validation MAE within its model and supervision arm.",
+                "",
+                "| Supervision | Model | Base rate | Validation MAE ± SD | Selected |",
+                "|---|---|---:|---:|---|",
+            ]
+        )
+        for r in tables["tuning"]:
+            text.append(
+                f"| {r['arm']} | {r['model']} | {r['lr']:.3f} | {r['val_mae']:.6f} ± {r['val_mae_sd']:.6f} | {'Yes' if r['selected'] else ''} |"
+            )
+        text.append("")
+    if "packed_export" in tables:
+        text.extend(
+            [
+                "## Packed L3 deployment",
+                "",
+                "Values and derivatives compare two ways to execute each of the same 150 L3 fits. The last two rows compare the packed path with the explicit finite kernel in FP64.",
+                "",
+                "| Comparison | Components | Mean absolute difference | Maximum | Outside tolerance |",
+                "|---|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["packed_export"]:
+            text.append(
+                f"| {r['comparison']} | {r['count']} | {r['mean']:.3g} | {r['maximum']:.3g} | {r['misses']} |"
+            )
+        text.append("")
     if "box_grid" in tables:
         text.extend(
             [
