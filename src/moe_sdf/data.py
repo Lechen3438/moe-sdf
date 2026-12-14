@@ -38,7 +38,11 @@ class Thingi10KAdapter:
         return trimesh.load_mesh(path, process=False)
 
 
-ADAPTERS = {"shapenet": ShapeNetAdapter, "thingi10k": Thingi10KAdapter}
+ADAPTERS = {
+    "shapenet": ShapeNetAdapter,
+    "thingi10k": Thingi10KAdapter,
+    "thingi10k_confirm": Thingi10KAdapter,
+}
 
 
 def normalize(mesh: trimesh.Trimesh, strict: bool = True):
@@ -137,6 +141,25 @@ def surface(mesh, sid, count, rng):
     return points, mesh.face_normals[faces]
 
 
+def audit_signs(mesh, queries, signed):
+    """Cross-check pseudonormals and resolve disagreements with full winding numbers."""
+    import igl
+
+    v, f = mesh.vertices, mesh.faces
+    x = queries.astype(float)
+    fast = igl.fast_winding_number(v, f, x)
+    if not np.isfinite(fast).all():
+        raise ValueError("Invalid winding-number audit")
+    check = (fast > 0.5) != (signed[:, 0] < 0)
+    exact = igl.winding_number(v, f, x[check]) if check.any() else np.empty(0)
+    if not np.isfinite(exact).all():
+        raise ValueError("Invalid winding number at a disputed query")
+    old = signed[check, 0]
+    resolved = np.where(exact > 0.5, -np.abs(old), np.abs(old))
+    signed[check, 0] = resolved
+    return dict(checked=len(x), disputed=int(check.sum()), corrected=int((old != resolved).sum()))
+
+
 def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True):
     start = perf_counter()
     sid = item["id"]
@@ -151,6 +174,8 @@ def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True)
     else:
         source = Path(root) / item["path"]
         sha = digest(source)
+        if item.get("source_sha256", sha) != sha:
+            raise ValueError(f"Source hash mismatch for {sid}")
         use_strict = strict and item.get("track") != "winding_number"
         mesh, center, scale = normalize(
             ADAPTERS[dataset].load(source), strict=use_strict
@@ -181,15 +206,21 @@ def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True)
     volume = rng.uniform(-1, 1, (config["volume"], 3)).astype("f")
     y = oracle(mesh, x, sid)
     truth = oracle(mesh, volume, sid)
+    sign_audit = None
+    if dataset == "thingi10k_confirm":
+        sign_audit = {
+            "supervision": audit_signs(mesh, x, y),
+            "occupancy": audit_signs(mesh, volume, truth),
+        }
     path = Path("data/processed") / dataset / f"{sid}.npz"
     path.parent.mkdir(parents=True, exist_ok=True)
-    meta = dict(
-        **item,
+    meta = dict(item,
         sha256=sha,
         manifest=manifest_hash,
         center=center.tolist(),
         scale=scale,
         settings=config,
+        sign_audit=sign_audit,
         backend="analytic"
         if dataset == "synthetic"
         else "libigl " + importlib.metadata.version("libigl"),
@@ -236,16 +267,14 @@ def prepare(dataset, root, manifest, config, strict: bool = True):
         manifest = Path(manifest)
         entries = json.loads(manifest.read_text())["shapes"]
         if not entries:
-            raise ValueError(
-                "Empty manifest. Run scripts/select_shapenet.py with an approved dataset first."
-            )
+            raise ValueError(f"No shapes in {manifest}. Check the selected cohort.")
         fingerprint = digest(manifest)
     audit = []
     for item in entries:
         try:
             row = prepare_one(dataset, item, root, config, fingerprint, strict=strict)
         except Exception as exc:
-            row = dict(**item, status="failed", error=str(exc))
+            row = dict(item, status="failed", error=str(exc))
         print(item["id"], row["status"], row.get("error", ""), flush=True)
         audit.append(row)
         save_json(Path("results") / f"{dataset}_audit.json", audit)

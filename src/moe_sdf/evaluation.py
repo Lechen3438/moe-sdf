@@ -9,7 +9,7 @@ import trimesh
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
-from .attention import FrozenField
+from .attention import FrozenField, FrozenSoftmax
 from .data import surface
 from .training import get_data, restore, sync
 
@@ -29,7 +29,7 @@ def predict(model, x, chunk):
     )
 
 
-def extract(model, resolution: int, chunk: int):
+def sample_grid(model, resolution: int, chunk: int):
     # Stream coordinates to keep only the scalar grid resident.
     field = np.empty(resolution**3, dtype="f")
     for i in range(0, len(field), chunk):
@@ -40,16 +40,44 @@ def extract(model, resolution: int, chunk: int):
             - 1
         )
         field[ids] = predict(model, x, chunk)
+    return field.reshape((resolution,) * 3)
+
+
+def mesh_from_grid(field):
+    resolution = field.shape[0]
     if not np.isfinite(field).all() or not field.min() < 0 < field.max():
         raise ValueError("Invalid field or missing zero crossing")
     v, f, _, _ = marching_cubes(
-        field.reshape((resolution,) * 3),
+        field,
         0,
         spacing=(2 / (resolution - 1),) * 3,
         gradient_direction="descent",
         allow_degenerate=False,
     )
     return trimesh.Trimesh(v - 1, f, process=False)
+
+
+def extract(model, resolution: int, chunk: int):
+    return mesh_from_grid(sample_grid(model, resolution, chunk))
+
+
+def box_distance(x, half_extent):
+    """Signed distance to the centered, normalized input bounding box."""
+    d = np.abs(x) - half_extent
+    return np.linalg.norm(d.clip(min=0), axis=-1) + d.max(axis=-1).clip(max=0)
+
+
+def bound_grid(field, half_extent):
+    # Process one plane at a time so the optional projection scales to large grids.
+    axis = np.linspace(-1, 1, len(field), dtype=field.dtype)
+    points = np.empty((len(axis), len(axis), 3), dtype=field.dtype)
+    points[..., 1] = axis[:, None]
+    points[..., 2] = axis
+    out = np.empty_like(field)
+    for i, coord in enumerate(axis):
+        points[..., 0] = coord
+        np.maximum(field[i], box_distance(points, half_extent), out=out[i])
+    return out
 
 
 def mesh_metrics(gt, mesh, sid, count):
@@ -119,6 +147,42 @@ def routing(model, x, y):
     return result
 
 
+def query_metrics(pred, y, volume_pred, truth):
+    err = pred - y
+    if not np.isfinite(err).all() or not np.isfinite(volume_pred).all():
+        raise ValueError("Invalid predictions")
+    out = {}
+    for prefix, idx in [
+        ("", np.ones(len(y), bool)),
+        ("near_", abs(y) <= 0.02),
+        ("far_", abs(y) > 0.02),
+        ("positive_", y >= 0),
+        ("negative_", y < 0),
+    ]:
+        out[prefix + "mae"] = float(abs(err[idx]).mean()) if idx.any() else None
+        out[prefix + "rmse"] = (
+            float(np.sqrt((err[idx] ** 2).mean())) if idx.any() else None
+        )
+    inside = volume_pred < 0
+    out.update(
+        sign=float((inside == truth).mean()),
+        iou=float((inside & truth).sum() / max(1, (inside | truth).sum())),
+    )
+    return out
+
+
+def score_grid(grid, gt, c, output, started):
+    result = {}
+    try:
+        mesh = mesh_from_grid(grid)
+        result["mesh_s"] = perf_counter() - started
+        mesh.export(output)
+        result.update(mesh_metrics(gt, mesh, c["id"], c["surface_points"]))
+    except (ValueError, RuntimeError) as exc:
+        result["mesh_failure"] = str(exc)
+    return result
+
+
 def evaluate(path: Path, split="test", device="cpu"):
     model, c = restore(path, device)
     torch.set_num_threads(c["threads"])
@@ -133,6 +197,9 @@ def evaluate(path: Path, split="test", device="cpu"):
         "geometry_bytes": model.p.nbytes * 2 if hasattr(model, "p") else 0,
     }
     hot = model
+    if getattr(model, "kind", None) == "separable_softmax" and model.gate_kernel == "gaussian":
+        hot = FrozenSoftmax(model)
+        out["packed_bytes"] = sum(t.nbytes for t in hot.state_dict().values())
     if getattr(model, "kind", None) == "linear":
         sync(device)
         t = perf_counter()
@@ -146,42 +213,34 @@ def evaluate(path: Path, split="test", device="cpu"):
             cache_schema=hot.schema,
         )
         torch.save(hot, path.with_name("inference.pt"))
-    err = predict(hot, x, c["chunk"]) - y
-    if not np.isfinite(err).all():
-        raise ValueError("Invalid predictions")
-    for prefix, idx in [
-        ("", np.ones(len(x), bool)),
-        ("near_", abs(y) <= 0.02),
-        ("far_", abs(y) > 0.02),
-        ("positive_", y >= 0),
-        ("negative_", y < 0),
-    ]:
-        out[prefix + "mae"] = float(abs(err[idx]).mean()) if idx.any() else None
-        out[prefix + "rmse"] = (
-            float(np.sqrt((err[idx] ** 2).mean())) if idx.any() else None
-        )
-    out["constant"] = float(abs(y - np.median(a["y"][a["split"] == 0])).mean())
-    inside = predict(hot, a["volume"], c["chunk"]) < 0
+    pred = predict(hot, x, c["chunk"])
+    volume_pred = predict(hot, a["volume"], c["chunk"])
     truth = a["truth"].ravel() < 0
-    out.update(
-        sign=float((inside == truth).mean()),
-        iou=float((inside & truth).sum() / max(1, (inside | truth).sum())),
-    )
+    out.update(query_metrics(pred, y, volume_pred, truth))
+    out["constant"] = float(abs(y - np.median(a["y"][a["split"] == 0])).mean())
     if hasattr(model, "kind"):
+        # Prepared queries are grouped by stratum. Cover the whole split.
+        idx = np.linspace(0, len(x) - 1, min(512, len(x)), dtype=int)
         out["routing"] = routing(
             model,
-            torch.tensor(x[:512], device=device),
-            torch.tensor(y[:512, None], device=device),
+            torch.tensor(x[idx], device=device),
+            torch.tensor(y[idx, None], device=device),
         )
+    gt = trimesh.Trimesh(a["vertices"], a["faces"], process=False)
     t = perf_counter()
-    try:
-        mesh = extract(hot, c["resolution"], c["chunk"])
-        out["mesh_s"] = perf_counter() - t
-        mesh.export(path.with_name("mesh.ply"))
-        gt = trimesh.Trimesh(a["vertices"], a["faces"], process=False)
-        out.update(mesh_metrics(gt, mesh, c["id"], c["surface_points"]))
-    except (ValueError, RuntimeError) as exc:
-        out["mesh_failure"] = str(exc)
+    grid = sample_grid(hot, c["resolution"], c["chunk"])
+    grid_s = perf_counter() - t
+    out.update(score_grid(grid, gt, c, path.with_name("mesh.ply"), t))
+    if c.get("box_bound", False):
+        half = (gt.extents / 2).astype("f")
+        lower = box_distance(x, half)
+        volume_lower = box_distance(a["volume"], half)
+        bounded = query_metrics(np.maximum(pred, lower), y, np.maximum(volume_pred, volume_lower), truth)
+        bounded["max_label_violation"] = float(max(0, (lower - y).max(), (volume_lower - a["truth"].ravel()).max()))
+        bounded["half_extent"] = half.tolist()
+        t = perf_counter() - grid_s
+        bounded.update(score_grid(bound_grid(grid, half), gt, c, path.with_name("bounded.ply"), t))
+        out["bounded"] = bounded
     with torch.no_grad():
         probe = torch.tensor(x[:1], device=device)
         for _ in range(5):

@@ -2,6 +2,7 @@
 /data/
 /runs/
 /output/
+/results/*.plan.json
 *.zh-CN.md
 __pycache__/
 *.egg-info/

@@ -14,7 +14,7 @@ import torch
 from torch.nn.functional import cosine_similarity
 
 from .data import digest, save_json
-from .models import make
+from .models import make, model_config
 from .sampling import audit_sampling
 
 
@@ -40,6 +40,10 @@ def get_data(c):
     a["meta"] = json.loads(str(a["meta"]))
     if a["meta"]["settings"] != c["data"]:
         raise ValueError("Prepared query settings differ from the run configuration")
+    if a["meta"]["id"] != c["id"]:
+        raise ValueError("Prepared shape ID differs from the run configuration")
+    if c["dataset"] == "thingi10k_confirm" and not a["meta"].get("sign_audit"):
+        raise ValueError("The confirmation cohort requires audited signs. Prepare data again.")
     if (
         c["dataset"] != "synthetic"
         and digest(Path("manifests") / (c["dataset"] + ".json"))
@@ -52,37 +56,11 @@ def get_data(c):
 def anchors(c, a):
     model = c["model"]
     if model in ("B0", "regular", "BM"):
-        if model == "BM":
-            w, k, d, e = c["width"], c["k"], c["query"], c["embedding"]
-            target = (
-                4 * w
-                + (w + 1) * w
-                + (w + 1) * d
-                + k * (d + e)
-                + (13 + e) * w
-                + 2 * (w + 1) * w
-                + w
-                + 2
-            )
-            c["regular_width"] = min(
-                range(4, 1025),
-                key=lambda z: abs(
-                    5 * z + 1 + (c["regular_depth"] - 1) * z * (z + 1) - target
-                ),
-            )
         return np.array([], dtype=int), {}
-    method = {
-        "B1": "random",
-        "D0": "random",
-        "D1": "random",
-        "DC": "random",
-        "DF": "random",
-        "P0": "fps",
-        "P1": "geometry",
-    }.get(model, c["sampler"])
+    method = model_config(c)["sampler"]
     if method is None:
         raise ValueError("First freeze the development sampler")
-    sampler_tag = "geometry_cvt_v3" if method == "geometry" else method
+    sampler_tag = (method, "normal48_cvt_v3")
     key = hashlib.sha256(
         str(
             (
@@ -159,6 +137,7 @@ def restore(path, device="cpu"):
 
 
 def fit(c: dict, directory: Path, resume=True):
+    c = model_config(c)
     directory.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(c["threads"])
     torch.manual_seed(c["seed"])
@@ -173,14 +152,7 @@ def fit(c: dict, directory: Path, resume=True):
     train, val = [torch.from_numpy(a["split"] == i).to(device) for i in (0, 1)]
     vx, vy = x[val], y[val]
     x, y = x[train], y[train]
-    lr_scale = (
-        5.0
-        if (
-            c["model"] in ("D1", "DC", "S2", "L2")
-            and c.get("gate_lr_scale", 1.0) == 1.0
-        )
-        else float(c.get("gate_lr_scale", 1.0))
-    )
+    lr_scale = float(c.get("gate_lr_scale", 1.0))
     if (
         lr_scale != 1.0
         and getattr(model, "rho", None) is not None
@@ -205,7 +177,7 @@ def fit(c: dict, directory: Path, resume=True):
     elapsed, step, curve, best_mae = 0.0, 0, [], float("inf")
     if last.exists() and resume:
         state = torch.load(last, map_location="cpu", weights_only=True)
-        if state["config"] != c or state["source"] != a["meta"]["sha256"]:
+        if model_config(state["config"]) != c or state["source"] != a["meta"]["sha256"]:
             raise ValueError("Resume inputs differ. Use a new experiment name.")
         model.load_state_dict(state["weights"])
         optimizer.load_state_dict(state["optimizer"])
@@ -295,6 +267,9 @@ def fit(c: dict, directory: Path, resume=True):
         )
         save_json(directory / "curve.json", curve)
     return dict(
+        source_sha256=a["meta"]["sha256"],
+        manifest_sha256=a["meta"]["manifest"],
+        best_step=min(curve, key=lambda row: row["mae"])["step"],
         train_s=elapsed,
         steps=step,
         val_mae=best_mae,

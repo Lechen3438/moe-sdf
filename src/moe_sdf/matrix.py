@@ -5,8 +5,9 @@ import traceback
 from pathlib import Path
 
 from .config import config
-from .data import save_json
+from .data import digest, save_json
 from .evaluation import evaluate
+from .models import model_config
 from .training import fit
 
 
@@ -25,13 +26,13 @@ def jobs(c):
                 for model in c["models"]:
                     base = dict(c, id=sid, model=model, dataset=dataset, seed=seed)
                     key = f"{dataset}-{sid}-{model}-{seed}"
-                    yield key, base, shape["category"]
+                    yield key, model_config(base), shape["category"]
                     for field, values in c["sweep"].get(model, {}).items():
                         for value in values:
                             if value != c[field]:
                                 yield (
                                     f"{key}-{field}-{value}",
-                                    dict(base, **{field: value}),
+                                    model_config(dict(base, **{field: value})),
                                     shape["category"],
                                 )
 
@@ -42,6 +43,10 @@ def run(path, dry=False, shard=0, parts=1, device=None):
         c["device"] = device
     name = Path(path).stem
     root = Path("results") / name
+    manifests = {
+        d: digest(Path(f"manifests/{d}.json")) if d != "synthetic" else "analytic-v1"
+        for d in c["datasets"]
+    }
     blocked = [
         d
         for d in c["datasets"]
@@ -70,9 +75,16 @@ def run(path, dry=False, shard=0, parts=1, device=None):
         )
         if record.exists():
             saved = json.loads(record.read_text())
-            if saved.get("config") == cfg and saved["status"] == "complete":
+            matches = (
+                bool(saved.get("config"))
+                and model_config(saved["config"]) == cfg
+                and saved.get("manifest_sha256", manifests[cfg["dataset"]]) == manifests[cfg["dataset"]]
+            )
+            if not dry and not matches and saved["status"] == "complete":
+                raise ValueError(f"Preserving incompatible results at {directory}. Use a new experiment name.")
+            if matches and saved["status"] == "complete":
                 row = saved
-            elif dry and saved.get("config") == cfg and saved["status"] == "failed":
+            elif dry and matches and saved["status"] == "failed":
                 row = saved
         if row["status"] != "complete" and not dry:
             row["config"] = dict(cfg)
@@ -93,10 +105,7 @@ def run(path, dry=False, shard=0, parts=1, device=None):
             save_json(record, row)
         print(key, row["status"], row.get("error", ""), flush=True)
         plan.append(row)
-    if parts == 1 and dry and name != "main":
-        save_json(
-            root.with_suffix(".plan.json"), dict(blocked=blocked, config=c, runs=plan)
-        )
-    elif parts == 1:
-        save_json(root.with_suffix(".json"), dict(blocked=blocked, config=c, runs=plan))
+    if parts == 1:
+        suffix = ".plan.json" if dry else ".json"
+        save_json(root.with_suffix(suffix), dict(blocked=blocked, config=c, runs=plan))
     return plan

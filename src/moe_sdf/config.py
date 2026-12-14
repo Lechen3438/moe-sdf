@@ -32,8 +32,10 @@ def config(path):
         raise ValueError(f"Invalid gate_mode: {c['gate_mode']}")
     if c["gate_kernel"] not in ("gaussian", "cauchy"):
         raise ValueError(f"Invalid gate_kernel: {c['gate_kernel']}")
-    if c["feature_type"] not in ("iid", "orf"):
+    if c["feature_type"] not in ("iid", "orf", "landmark"):
         raise ValueError(f"Invalid feature_type: {c['feature_type']}")
+    if c["match_model"] not in ("D0", "S1") or type(c["box_bound"]) is not bool:
+        raise ValueError("Invalid baseline match or bounding-box flag")
     if (
         c["gate_power"] <= 0
         or c["ell_knn_scale"] <= 0

@@ -1,7 +1,7 @@
 data: {pool: 50000, queries: 200000, audit: 10000, volume: 20000, data_seed: 42}
 device: cpu
 threads: 1
-datasets: [thingi10k, shapenet]
+datasets: [thingi10k]
 role: main
 models: [B0, B1, D0, P0, P1, S1, L1, S0, L0, BM]
 seeds: [0, 1, 2]
@@ -22,6 +22,8 @@ embedding: 16
 width: 64
 regular_width: 128
 regular_depth: 6
+match_model: D0
+box_bound: false
 tau: 1.0
 ell: 0.2
 floor: 0.02

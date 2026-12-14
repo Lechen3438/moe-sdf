@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .benchmark import approximation, benchmark
 from .config import config
-from .data import prepare
+from .data import ADAPTERS, prepare
 from .evaluation import evaluate, extract
 from .matrix import run
 from .training import environment, fit, restore
@@ -40,7 +40,7 @@ def main():
             p.add_argument(
                 "--dataset",
                 required=True,
-                choices=["shapenet", "thingi10k", "synthetic"],
+                choices=[*ADAPTERS, "synthetic"],
             )
         if name == "prepare":
             p.add_argument("--data-root", type=Path)
@@ -80,7 +80,8 @@ def main():
                         libigl=importlib.util.find_spec("igl") is not None,
                         prepared={
                             d: len(list((Path("data/processed") / d).glob("*.npz")))
-                            for d in ["synthetic", "shapenet", "thingi10k"]
+                            for d in ["synthetic", *ADAPTERS]
+                            if d == "synthetic" or (Path("data/processed") / d).exists()
                         },
                     ),
                     indent=2,

@@ -1,4 +1,4 @@
-"""Stable positive random features (IID and orthogonal) with K-free cached export."""
+"""Positive content and spatial features with a fixed-size inference cache."""
 
 import copy
 import hashlib
@@ -12,6 +12,19 @@ def make_omega(rank: int, dim: int, seed: int, feature_type: str = "iid") -> Ten
     generator = torch.Generator().manual_seed(seed)
     if feature_type == "iid":
         return torch.randn(rank, dim, generator=generator)
+    if feature_type == "landmark":
+        # The last three columns hold spatial centers, independent of the experts.
+        # Each marginal is flat on [-0.9, 0.9], with exponential tails of scale 0.1.
+        content = make_omega(rank, dim - 3, seed, "orf")
+        unit = torch.quasirandom.SobolEngine(3, scramble=True, seed=seed + 1).draw(
+            rank, dtype=torch.float64
+        )
+        signed = 2 * unit - 1
+        tail = ((1 - signed.abs()) / 0.1).clamp_min(1e-15)
+        centers = torch.where(
+            signed.abs() <= 0.9, signed, signed.sign() * (0.9 - 0.1 * tail.log())
+        )
+        return torch.cat((content, centers.float()), 1)
     if feature_type != "orf":
         raise ValueError(f"Unsupported feature_type: {feature_type}")
     blocks = []
@@ -39,7 +52,14 @@ def project(v: Tensor, omega: Tensor) -> Tensor:
 
 def key_terms(model):
     v = model.keys / math.sqrt(model.tau)
-    if model.ell is None:
+    if model.feature_type == "landmark":
+        content, centers = model.omega[:, :-3], model.omega[:, -3:]
+        # Integrate the product of two spatial Gaussians. Fold the center-only
+        # query term and inverse sampling density into the cached key features.
+        log_inverse_density = (centers.abs() - 0.9).clamp_min(0).sum(1) / 0.1
+        spatial = (model.p[:, None] - centers).square().sum(-1) + centers.square().sum(1)
+        logits = project(v, content) - spatial / model.ell.square() + log_inverse_density
+    elif model.ell is None:
         logits = project(v, model.omega)
     elif not getattr(model, "per_expert_gate", False):
         pos = model.p / model.ell
@@ -62,6 +82,11 @@ def key_terms(model):
 
 def query_terms(model, x, offset):
     v = model.query(x) / math.sqrt(model.tau)
+    if getattr(model, "feature_type", "iid") == "landmark":
+        # Terms shared by every column of a query cancel in the normalized ratio.
+        v = torch.cat((v, 2 * x / model.ell.square()), 1)
+        logits = v @ model.omega.T + offset
+        return (logits - logits.amax(1, keepdim=True).detach()).exp()
     if model.ell is not None:
         if not getattr(model, "per_expert_gate", False):
             v = torch.cat((v, x / model.ell), 1)
@@ -73,19 +98,22 @@ def query_terms(model, x, offset):
     return (logq - logq.amax(1, keepdim=True).detach()).exp()
 
 
-def aggregate(model):
-    keys, offset = key_terms(model)
+def expert_values(model):
     normals = model.n * float(model.tangent)
-    # Columns are z, U, N and -c.
-    values = torch.cat(
+    return torch.cat(
         (
-            torch.ones_like(normals[:, :1]),
             model.u,
             normals,
             -(normals * model.p).sum(1, keepdim=True),
         ),
         1,
     )
+
+
+def aggregate(model):
+    keys, offset = key_terms(model)
+    # Columns are z, U, N and -c.
+    values = torch.cat((torch.ones_like(model.p[:, :1]), expert_values(model)), 1)
     return keys.T @ values, offset
 
 
@@ -127,6 +155,7 @@ class FrozenField(nn.Module):
         self.query = copy.deepcopy(source.query)
         self.basis = copy.deepcopy(source.basis)
         self.tau, self.eps = source.tau, source.eps
+        self.feature_type = source.feature_type
         self.per_expert_gate = bool(getattr(source, "per_expert_gate", False))
         table, offset = source.build_cache()
         ell_snapshot = (
@@ -150,3 +179,46 @@ class FrozenField(nn.Module):
 
     def forward(self, x: Tensor) -> Tensor:
         return cached(self, x, (self.table, self.offset))
+
+
+class FrozenSoftmax(nn.Module):
+    """Pack a separable exact reference into two matrix products. State grows with K."""
+
+    def __init__(self, source):
+        super().__init__()
+        if source.kind != "separable_softmax" or source.gate_kernel != "gaussian":
+            raise ValueError("Expected a separable softmax model with Gaussian or no gating")
+        self.query = copy.deepcopy(source.query)
+        self.basis = copy.deepcopy(source.basis)
+        self.chunk = source.chunk
+        self.adaptive = source.per_expert_gate
+        self.spatial = source.ell is not None
+        # Expand -||x-p||²/(2 ell²). A shared query norm cancels in softmax.
+        features = [source.keys / source.tau]
+        bias = None
+        if self.spatial:
+            inv = source.ell.reshape(-1, 1).square().reciprocal()
+            features.append(source.p * inv)
+            bias = -0.5 * (source.p.square() * inv).sum(1)
+            if self.adaptive:
+                features.append(-0.5 * inv)
+        self.register_buffer("keys", torch.cat(features, 1).detach())
+        self.register_buffer("bias", bias.detach() if bias is not None else None)
+        self.register_buffer("values", expert_values(source).detach())
+        self.requires_grad_(False).eval()
+
+    def _block(self, x):
+        features = [self.query(x)]
+        if self.spatial:
+            features.append(x)
+            if self.adaptive:
+                features.append(x.square().sum(1, keepdim=True))
+        logits = nn.functional.linear(torch.cat(features, 1), self.keys, self.bias)
+        coeff = logits.softmax(1) @ self.values
+        basis = torch.cat((self.basis(x), x, torch.ones_like(x[:, :1])), 1)
+        return (coeff * basis).sum(1, keepdim=True)
+
+    def forward(self, x):
+        if len(x) <= self.chunk:
+            return self._block(x)
+        return torch.cat([self._block(z) for z in x.split(self.chunk)])
