@@ -3,7 +3,7 @@
 import hashlib
 import importlib.metadata
 import json
-from pathlib import Path
+from pathlib import Path, PurePath
 from time import perf_counter
 
 import numpy as np
@@ -14,10 +14,24 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def matches_run_directory(expected: PurePath, recorded: str) -> bool:
+    """Compare archive and native separators without accepting a different run."""
+    return (
+        isinstance(recorded, str)
+        and not expected.anchor
+        and ".." not in expected.parts
+        and recorded.replace("\\", "/") == expected.as_posix()
+    )
+
+
 def save_json(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
+    tmp.write_text(
+        json.dumps(value, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     tmp.replace(path)
 
 

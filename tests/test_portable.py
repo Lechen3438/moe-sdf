@@ -1,6 +1,7 @@
 """Independent NumPy check of frozen scalar fields, including extreme logits."""
 
 import json
+from pathlib import PurePosixPath, PureWindowsPath
 
 import numpy as np
 import pytest
@@ -8,8 +9,27 @@ import torch
 
 from moe_sdf.attention import FrozenSoftmax, PackedKernel
 from moe_sdf.config import config
+from moe_sdf.data import matches_run_directory
 from moe_sdf.models import make
 from moe_sdf.portable import MODELS, predict, rows_for
+
+
+@pytest.mark.parametrize("path_type", [PurePosixPath, PureWindowsPath])
+def test_run_directory_round_trip(path_type):
+    root = path_type("runs", "centers", "object-S3-0")
+    for name in ("runs/centers/object-S3-0", r"runs\centers\object-S3-0"):
+        assert matches_run_directory(root, name)
+    for name in (
+        "runs/centers/object-S3-1",
+        "runs/row_budget/object-S3-0",
+        "runs/centers/../centers/object-S3-0",
+        "/" + root.as_posix(),
+        "C:/" + root.as_posix(),
+    ):
+        assert not matches_run_directory(root, name)
+    assert not matches_run_directory(
+        path_type("runs", "centers", ".."), "runs/centers/.."
+    )
 
 
 @pytest.mark.parametrize("model", MODELS)

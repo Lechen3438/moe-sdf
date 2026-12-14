@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 
-from moe_sdf.data import digest, save_json
+from moe_sdf.data import digest, matches_run_directory, save_json
 from moe_sdf.evidence import check_curve, group
 from moe_sdf.models import model_config
 
@@ -47,7 +47,12 @@ def audit_study(name: str) -> dict:
     for row in data["runs"]:
         key = row["key"]
         base = Path("runs") / name / key
-        if row["status"] != "complete" or key in records or str(base) != row["output"]:
+        if (
+            row["status"] != "complete"
+            or key in records
+            or base.parent != Path("runs") / name
+            or not matches_run_directory(base, row["output"])
+        ):
             raise ValueError(f"Expected one completed local fit for {key}")
         if read(base / "metrics.json") != row:
             raise ValueError(

@@ -86,8 +86,8 @@ def write_csv(path, rows):
     writer.writeheader()
     writer.writerows(rows)
     content = buf.getvalue()
-    if not path.exists() or path.read_text() != content:
-        path.write_text(content)
+    if not path.exists() or path.read_text(encoding="utf-8") != content:
+        path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def paired(rows):
@@ -1143,4 +1143,6 @@ def export_tables(output, tables, ablation):
             text.append(
                 f"| {r['key']} | {fmt(r.get('mae')) if r['status'] == 'complete' else r['status']} | {fmt(r.get('chamfer'))} | {fmt(r.get('train_s'), 2)} |"
             )
-    (output / "tables.md").write_text("\n".join(text).rstrip() + "\n")
+    (output / "tables.md").write_text(
+        "\n".join(text).rstrip() + "\n", encoding="utf-8", newline="\n"
+    )

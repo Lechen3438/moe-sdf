@@ -12,7 +12,7 @@ import torch
 from fetch_thingi import REV, download
 
 from moe_sdf.attention import FrozenSoftmax, PackedKernel
-from moe_sdf.data import digest, prepare_one
+from moe_sdf.data import digest, matches_run_directory, prepare_one
 from moe_sdf.portable import MODELS, rows_for, verify
 from moe_sdf.training import fit, get_data, restore
 
@@ -43,12 +43,12 @@ def refit(shape_id: str, destination: Path) -> None:
             raw.mkdir(parents=True)
             download(raw, item["path"], item["source_sha256"])
             prepare_one(dataset, item, raw, first["config"]["data"], sha)
+            root = Path("runs/centers")
             for mid in MODELS:
                 row = rows[mid]
-                directory = Path("runs/centers") / row["key"]
-                if (
-                    directory.parent != Path("runs/centers")
-                    or str(directory) != row["output"]
+                directory = root / row["key"]
+                if directory.parent != root or not matches_run_directory(
+                    directory, row["output"]
                 ):
                     raise ValueError("Unexpected example directory")
                 info = fit(row["config"].copy(), directory, resume=False)

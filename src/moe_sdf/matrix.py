@@ -86,7 +86,7 @@ def run(
             category=category,
             model=cfg["model"],
             seed=cfg["seed"],
-            output=str(directory),
+            output=directory.as_posix(),
             status="pending",
         )
         if record.exists():
