@@ -87,7 +87,9 @@ def download(root, filename, expected=None):
     return sha
 
 
-def confirmation(root, rows, clean, *, replication=False, normal_control=False):
+def confirmation(
+    root, rows, clean, *, replication=False, normal_control=False, centers=False
+):
     import numpy as np
 
     from moe_sdf.data import Thingi10KAdapter, normalize
@@ -95,14 +97,18 @@ def confirmation(root, rows, clean, *, replication=False, normal_control=False):
     source = csv.DictReader(io.StringIO(fetch("metadata/input_summary.csv").decode()))
     design = {row["ID"]: row["Thing ID"] for row in source}
     previous = ["thingi10k"]
-    if replication or normal_control:
+    if replication or normal_control or centers:
         previous.append("thingi10k_confirm")
     per_band = 4 if replication else 10
     salt = "replication-v1/" if replication else "confirm-v1/"
-    if normal_control:
+    if normal_control or centers:
         previous.append("thingi10k_replication")
         per_band = 6
         salt = "normal-control-v1/"
+    if centers:
+        previous.append("thingi10k_normals")
+        per_band = 4
+        salt = "adaptive-centers-v1/"
     prior_ids = {}
     signatures = []
 
@@ -181,12 +187,19 @@ def main():
         action="store_true",
         help="Fetch 30 new normal-control designs",
     )
+    cohort.add_argument(
+        "--centers",
+        action="store_true",
+        help="Fetch 20 independent landmark-control designs",
+    )
     args = parser.parse_args()
     name = "thingi10k_confirm" if args.confirm else "thingi10k"
     if args.replication:
         name = "thingi10k_replication"
     if args.normal_control:
         name = "thingi10k_normals"
+    if args.centers:
+        name = "thingi10k_centers"
     root = Path("data") / name
     root.mkdir(parents=True, exist_ok=True)
     path = Path("manifests") / (name + ".json")
@@ -203,8 +216,9 @@ def main():
                 clean,
                 replication=args.replication,
                 normal_control=args.normal_control,
+                centers=args.centers,
             )
-            if args.confirm or args.replication or args.normal_control
+            if args.confirm or args.replication or args.normal_control or args.centers
             else original(rows, clean)
         )
         path.parent.mkdir(parents=True, exist_ok=True)

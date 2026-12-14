@@ -44,9 +44,15 @@ ADAPTERS = {
     "thingi10k_confirm": Thingi10KAdapter,
     "thingi10k_replication": Thingi10KAdapter,
     "thingi10k_normals": Thingi10KAdapter,
+    "thingi10k_centers": Thingi10KAdapter,
 }
 AUDITED_DATASETS = frozenset(
-    {"thingi10k_confirm", "thingi10k_replication", "thingi10k_normals"}
+    {
+        "thingi10k_confirm",
+        "thingi10k_replication",
+        "thingi10k_normals",
+        "thingi10k_centers",
+    }
 )
 
 

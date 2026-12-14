@@ -1,0 +1,10 @@
+# A fixed-rank comparison on an independent cohort. Fit B0 only once per seed.
+extends: main
+datasets: [thingi10k_centers]
+models: [B0, S3, L3, L4]
+model_lrs: {B0: 0.006, S3: 0.008, L3: 0.008, L4: 0.008}
+weights: [1.0, 0.1, 0.0, 0.01]
+sweep:
+  S3: {k: [512]}
+  L3: {k: [512]}
+  L4: {k: [512]}
