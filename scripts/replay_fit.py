@@ -15,12 +15,13 @@ from moe_sdf.matrix import jobs
 from moe_sdf.training import fit
 
 
-def replay(shape_id, model, seed, study="main", k=None):
+def select_job(shape_id, model, seed, study="main", k=None):
+    """Resolve the first matching fit, honoring the optional numeric anchor count."""
     cfg = config(f"configs/experiments/{study}.yaml")
     selected = next(
         (
-            (k, c)
-            for k, c, _ in jobs(cfg)
+            (job_key, c)
+            for job_key, c, _ in jobs(cfg)
             if c["id"] == shape_id
             and c["model"] == model
             and c["seed"] == seed
@@ -32,7 +33,11 @@ def replay(shape_id, model, seed, study="main", k=None):
         raise ValueError(
             f"Choose an ID, model, anchor count and seed included in {study}"
         )
-    key, c = selected
+    return selected
+
+
+def replay(shape_id, model, seed, study="main", k=None):
+    key, c = select_job(shape_id, model, seed, study, k)
     ds = c["dataset"]
     source = Path("manifests") / f"{ds}.json"
     cohort = json.loads(source.read_text())
