@@ -673,6 +673,23 @@ def grid_contrasts(rows):
     return output
 
 
+def surface_contrasts(rows, pairs):
+    """Compare frozen raw fields at full resolution and identical sample counts."""
+    data = [
+        dict(r, dataset="grid", status="complete")
+        for r in rows
+        if r["resolution"] == 256 and r["variant"] == "raw"
+    ]
+    if any(r["samples"] != 100000 for r in data):
+        raise ValueError("Expected 100,000 surface samples per mesh")
+    return [
+        dict(resolution=256, samples=100000, **result)
+        for left, right in pairs
+        for metric in ("chamfer", "f005", "f01", "oriented", "absolute", "closed_rate")
+        if (result := contrast(data, left, right, metric)) is not None
+    ]
+
+
 def inference_summary(rows, *, ranked=False):
     """Select the columns shared between the timing ledger and each CSV."""
     fields = [
@@ -699,6 +716,143 @@ def inference_summary(rows, *, ranked=False):
     if ranked:
         fields.insert(0, "rank")
     return [{k: r.get(k) for k in fields} for r in rows]
+
+
+def scaling_summary(rows):
+    """Log-log trends are descriptive diagnostics on the measured range."""
+    by_cell = defaultdict(list)
+    for r in rows:
+        if "error" not in r:
+            by_cell[r["model"], r["batch"], r["gradient"]].append(r)
+    out = []
+    for (mid, batch, grad), data in sorted(by_cell.items()):
+        items = sorted(data, key=lambda r: r["k"])
+        k = np.array([r["k"] for r in items])
+        if len(k) < 3:
+            continue
+        if len(set(k)) != len(k):
+            raise ValueError("Duplicate anchor counts in scaling data")
+        row = dict(
+            model=mid,
+            batch=batch,
+            gradient=grad,
+            counts=len(k),
+            min_k=int(k[0]),
+            max_k=int(k[-1]),
+        )
+        x = np.log(k)
+        x -= x.mean()
+        for key in ("median_s", "build_s", "hot_bytes", "full_bytes"):
+            y = np.array([r[key] for r in items])
+            if (y <= 0).any():
+                raise ValueError("Log-log slopes require positive observations")
+            log_y = np.log(y)
+            row[key + "_slope"] = float((x @ (log_y - log_y.mean())) / (x @ x))
+            row[key + "_ratio"] = float(y[-1] / y[0])
+        out.append(row)
+    return out
+
+
+def fitted_summary(rows):
+    """Summarize per-design medians and paired speedups for fitted snapshots."""
+    by_input = defaultdict(dict)
+    by_model = defaultdict(list)
+    for row in rows:
+        mid, batch, grad = row["model"], row["batch"], row["gradient"]
+        paired = by_input[row["id"], batch, grad]
+        if mid in paired:
+            raise ValueError("Duplicate timing record for fitted field")
+        paired[mid] = row
+        by_model[mid, batch, grad].append(row)
+    if any(
+        len({r["input_sha256"] for r in cell.values()}) != 1
+        for cell in by_input.values()
+    ):
+        raise ValueError("Fitted snapshots must share the same input per design")
+    out = []
+    for (mid, batch, grad), items in sorted(by_model.items()):
+        sizes = {r["hot_bytes"] for r in items}
+        if len(sizes) != 1:
+            raise ValueError("Inconsistent fitted deployment size")
+        ratios, crossover = [], []
+        ref = "S3@" + mid.split("@")[1] if mid.startswith("L") else None
+        if ref:
+            for r in items:
+                baseline = by_input[r["id"], batch, grad][ref]
+                ratios.append(baseline["median_s"] / r["median_s"])
+                diff = baseline["median_s"] - r["median_s"]
+                if diff > 0:
+                    crossover.append(
+                        max(0.0, r["build_s"] - baseline["build_s"]) / diff
+                    )
+        out.append(
+            dict(
+                model=mid,
+                batch=batch,
+                gradient=grad,
+                designs=len(items),
+                hot_bytes=next(iter(sizes)),
+                **{
+                    key: float(np.median([r[key] for r in items]))
+                    for key in ("build_s", "median_s", "p95_s", "points_s")
+                },
+                reference=ref,
+                paired_speedup=float(np.median(ratios)) if ratios else None,
+                faster=len(crossover) if ref else None,
+                break_even_batches=float(np.median(crossover)) if crossover else None,
+            )
+        )
+    return out
+
+
+def deployment_table(fits, exports, timings):
+    """Join seed-0 quality and cost using the same deployed model and budget."""
+    reference = {r["key"]: r for r in fits if r["seed"] == 0}
+    packed = {r["key"]: r for r in exports if r["seed"] == 0}
+    by_model = defaultdict(list)
+    for key, r in reference.items():
+        mid = r["model"]
+        score = packed[key] if mid.startswith("L") else r
+        label = score["model"]
+        if mid != "B0":
+            label += f"@{r['config']['k']}"
+        by_model[label].append(
+            dict(
+                id=r["id"],
+                mae=score["mae"],
+                iou=score["iou"],
+                full_bytes=r["state_bytes"],
+            )
+        )
+    rows = []
+    for mid, observations in by_model.items():
+        costs = {(r["batch"], r["gradient"]): r for r in timings if r["model"] == mid}
+        forward = costs[1024, False]
+        if any(v["designs"] != len(observations) for v in costs.values()):
+            raise ValueError(f"Unpaired fitted timing for {mid}")
+        rows.append(
+            dict(
+                model=mid,
+                designs=len(observations),
+                seed=0,
+                mae=sample_stats(observations, "mae")[0],
+                iou=sample_stats(observations, "iou")[0],
+                full_bytes=observations[0]["full_bytes"],
+                hot_bytes=forward["hot_bytes"],
+                single_us=costs[1, False]["median_s"] * 1e6,
+                batch_ms=forward["median_s"] * 1e3,
+                gradient_ms=costs[1024, True]["median_s"] * 1e3,
+            )
+        )
+    for r in rows:
+        for key in ("batch_ms", "gradient_ms", "hot_bytes", "full_bytes"):
+            r["pareto_" + key] = not any(
+                s[key] <= r[key]
+                and s["mae"] <= r["mae"]
+                and (s[key] < r[key] or s["mae"] < r["mae"])
+                for s in rows
+            )
+    return rows
 
 
 def packed_summary(rows):

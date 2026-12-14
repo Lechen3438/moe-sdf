@@ -386,7 +386,13 @@ def render_examples(rows, root, folder):
     centers = root / "centers.json"
     if centers.exists():
         land = json.loads(centers.read_text())["runs"]
-        results["centers"] = render_centers(land, folder / "example_centers.png")
+        resolution_file = root / "centers_resolution.json"
+        high = (
+            json.loads(resolution_file.read_text())["rows"]
+            if resolution_file.exists()
+            else []
+        )
+        results["centers"] = render_centers(land, folder / "example_centers.png", high)
     resolution = root / "resolution.json"
     if resolution.exists():
         render_thin(
@@ -401,11 +407,15 @@ def render_examples(rows, root, folder):
     )
 
 
-def render_centers(rows, dest):
+def render_centers(rows, dest, high=()):
     """Compare five deterministic objects without choosing images by error."""
     manifest = json.loads(Path("manifests/thingi10k_centers.json").read_text())
     items = [members[0] for members in group(manifest["shapes"], "category").values()]
     chosen = [r for r in rows if r["model"] == "B0" or r["config"]["k"] == 512]
+    grids = {
+        r["key"]: r for r in high if r["resolution"] == 256 and r["variant"] == "raw"
+    }
+    resolution = 256 if grids else 64
     labels = [
         "Reference",
         "B0  ·  Regular",
@@ -421,7 +431,7 @@ def render_centers(rows, dest):
     fig.text(
         0.99,
         0.98,
-        "Seed 0    •    64³ cube    •    Raw predictions",
+        f"Seed 0    •    {resolution}³ cube    •    Raw predictions",
         color=MUTE,
         size=10.5,
         ha="right",
@@ -430,12 +440,19 @@ def render_centers(rows, dest):
         cells, _, gt = load_case(chosen, item["id"])
         frame, _ = camera(gt)
         predictions = [cells[m] for m in ("B0", "S3", "L3", "L4")]
-        meshes = [gt] + [
-            None
-            if "mesh_failure" in r
-            else trimesh.load_mesh(Path(r["output"]) / "mesh.ply", process=False)
-            for r in predictions
-        ]
+        meshes = [gt]
+        for r in predictions:
+            if grids:
+                cell = grids[r["key"]]
+                path = Path("runs/centers_resolution") / r["key"] / "256-raw.ply"
+            else:
+                cell = r
+                path = Path(r["output"]) / "mesh.ply"
+            meshes.append(
+                None
+                if "mesh_failure" in cell
+                else trimesh.load_mesh(path, process=False)
+            )
         scale = (
             max(
                 np.max(np.abs(m.vertices @ frame[:, :2]))
@@ -481,7 +498,7 @@ def render_centers(rows, dest):
         ids=[r["id"] for r in items],
         seed=0,
         k=512,
-        resolution=64,
+        resolution=resolution,
     )
 
 

@@ -11,10 +11,14 @@ from moe_sdf.evidence import (
     center_export_tables,
     check_curve,
     contrast,
+    deployment_table,
+    fitted_summary,
     grid_contrasts,
     learning_summary,
+    scaling_summary,
     selection_tables,
     summary,
+    surface_contrasts,
     validation_selection,
 )
 from moe_sdf.models import make
@@ -145,6 +149,32 @@ def test_center_audit_keeps_each_rank_and_budget_separate():
     assert all(r["count"] == 10 and r["misses"] == 1 for r in tabs["centers_precision"])
     with pytest.raises(ValueError, match="dimensions"):
         center_export_tables(rows + [dict(rows[0], hot_bytes=100)])
+
+
+def test_high_resolution_pairs_exclude_projection_and_mismatched_samples():
+    shared = dict(
+        category="test",
+        variant="raw",
+        samples=100000,
+        id="a",
+        seed=0,
+        resolution=256,
+        closed=True,
+    )
+    left = dict(shared, model="A", chamfer=0.2, f01=0.8)
+    right = dict(shared, model="B", chamfer=0.3, f01=0.9)
+    data = [
+        left,
+        right,
+        dict(left, variant="bounded", chamfer=0.1),
+        dict(left, resolution=64, samples=10000, chamfer=0.9),
+    ]
+    output = {r["metric"]: r for r in surface_contrasts(data, [("A", "B")])}
+    assert output["chamfer"]["delta"] == pytest.approx(-0.1)
+    assert output["f01"]["wins"] == 0
+    assert output["closed_rate"]["ties"] == 1
+    with pytest.raises(ValueError, match="samples"):
+        surface_contrasts([dict(left, samples=10000), right], [("A", "B")])
 
 
 def test_validation_selection_cannot_use_test_results():
@@ -280,3 +310,70 @@ def test_chunked_gradient_and_crossover():
         crossover(dict(build_s=1.0, median_s=2.0), dict(build_s=2.0, median_s=1.0))
         is None
     )
+
+
+def test_log_scaling_reports_constant_cache_and_linear_full_state():
+    data = [
+        dict(
+            model="L3P",
+            batch=1024,
+            gradient=False,
+            k=k,
+            hot_bytes=2048,
+            full_bytes=k * 80,
+            build_s=k * 1e-6,
+            median_s=0.001,
+        )
+        for k in (32, 128, 64, 256)
+    ]
+    slope = scaling_summary(data)[0]
+    assert slope["hot_bytes_slope"] == pytest.approx(0.0)
+    assert slope["median_s_ratio"] == 1.0
+    assert slope["full_bytes_slope"] == pytest.approx(1.0)
+    assert slope["build_s_ratio"] == 8
+    with pytest.raises(ValueError, match="Duplicate"):
+        scaling_summary(data + [data[0]])
+
+
+def test_fitted_timing_uses_geometrically_matched_inputs_and_median_of_ratios():
+    rows = []
+    for sid, cost in enumerate((1, 8, 50)):
+        info = dict(
+            id=str(sid),
+            input_sha256=str(sid),
+            batch=1,
+            gradient=False,
+            hot_bytes=10,
+            p95_s=51,
+            points_s=0.5,
+        )
+        rows.append(dict(info, model="S3@512", median_s=cost, build_s=1))
+        rows.append(
+            dict(info, model="L4P@512", median_s=2 if sid < 2 else 25, build_s=5)
+        )
+    cache = next(r for r in fitted_summary(rows) if r["model"] == "L4P@512")
+    assert cache["paired_speedup"] == 2.0 and cache["faster"] == 2
+    assert cache["break_even_batches"] == pytest.approx((4 / 6 + 4 / 25) / 2)
+    with pytest.raises(ValueError, match="Duplicate"):
+        fitted_summary([*rows, rows[0]])
+    rows[1]["input_sha256"] = "other"
+    with pytest.raises(ValueError, match="share the same input"):
+        fitted_summary(rows)
+
+
+def test_pareto_uses_the_frozen_field_values_and_only_timed_seeds():
+    common = dict(id="a", seed=0, config={"k": 512}, state_bytes=70, iou=0.6)
+    reference = dict(common, key="regular", model="B0", mae=0.4)
+    learned = dict(common, key="learned", model="L4", mae=0.8)
+    fits = [reference, learned, dict(reference, seed=1, mae=0.001)]
+    cached = [dict(learned, model="L4P", mae=0.3)]
+    timings = [
+        dict(model=mid, batch=b, gradient=grad, designs=1, hot_bytes=size, median_s=s)
+        for mid, size, s in [("B0", 100, 0.2), ("L4P@512", 80, 0.3)]
+        for b, grad in ((1, False), (1024, False), (1024, True))
+    ]
+    first, second = deployment_table(fits, cached, timings)
+    assert first["mae"] == 0.4 and second["mae"] == 0.3
+    assert not first["pareto_hot_bytes"] and second["pareto_hot_bytes"]
+    assert not first["pareto_full_bytes"] and second["pareto_full_bytes"]
+    assert first["pareto_batch_ms"] and second["pareto_batch_ms"]

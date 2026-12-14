@@ -26,6 +26,8 @@ from .evidence import (
     center_export_tables,
     center_labels,
     comparisons,
+    deployment_table,
+    fitted_summary,
     grid_contrasts,
     grid_summary,
     group,
@@ -37,9 +39,11 @@ from .evidence import (
     routing_summary,
     sampler_summary,
     scale_summary,
+    scaling_summary,
     selection_tables,
     subset_rows,
     summary,
+    surface_contrasts,
     sweep_summary,
 )
 from .tuning import ARMS, TUNED_CONTRASTS, normal_effect, tuning_table
@@ -664,6 +668,13 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             write_csv(root / f"{key}_summary.csv", tables[key])
             if key in ("resolution", "normal_resolution", "centers_resolution"):
                 write_csv(root / f"{key}_paired.csv", grid_contrasts(rows))
+            if key in ("normal_resolution", "centers_resolution"):
+                pairs = (
+                    TUNED_CONTRASTS
+                    if key == "normal_resolution"
+                    else CENTER_CLOCK_CONTRASTS
+                )
+                write_csv(root / f"{key}_models.csv", surface_contrasts(rows, pairs))
     histories = read(root, "training_history")
     if histories and all_rows["matched_time"]:
         tables["learning"] = learning_summary(
@@ -687,6 +698,17 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     if timings:
         tables["timings"] = timings["rows"] + dense.get("rows", [])
         write_csv(root / "inference_summary.csv", inference_summary(tables["timings"]))
+        tables["scaling"] = scaling_summary(tables["timings"])
+        write_csv(root / "scaling.csv", tables["scaling"])
+    fitted = read(root, "fitted_inference")
+    if fitted:
+        tables["fitted"] = fitted_summary(fitted["rows"])
+        write_csv(root / "fitted_inference_summary.csv", tables["fitted"])
+        if all_rows["centers"] and center_exports:
+            tables["deployment"] = deployment_table(
+                all_rows["centers"], center_exports, tables["fitted"]
+            )
+            write_csv(root / "deployment.csv", tables["deployment"])
     plot_study(tables, folder)
     if primary:
         design_plot(primary, folder / "designs.png")
@@ -699,6 +721,8 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
     export_tables(output, tables, all_rows["ablation"])
     if primary:
         plan = ledger(data, all_rows, timings, dense)
+        if fitted:
+            plan["timing_rows"]["fitted_inference"] = len(fitted["rows"])
         for bench in capacities:
             if bench:
                 plan["timing_rows"][f"rank{bench['config']['rank']}"] = len(
@@ -954,6 +978,38 @@ def export_tables(output, tables, ablation):
                 f"| {r['comparison']} | {r['count']} | {r['mean']:.3g} | {r['maximum']:.3g} | {r['misses']} |"
             )
         text.append("")
+    if "centers_export_summary" in tables:
+        text.extend(
+            [
+                "## Landmark deployment on the final 20 designs",
+                "",
+                "Displacement is the mean Euclidean distance from the original Sobol locations. Occupancy counts compare the packed and reference predictions on the same uniform probes.",
+                "",
+                "| Packed field | Anchors | Feature rows | Fits | Hot state (B) | MAE | Displacement | Occupancy changes |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["centers_export_summary"]:
+            text.append(
+                f"| {r['model']} | {r['k']} | {r['rank']} | {r['fits']} | {r['hot_bytes']} | {fmt(r['packed_mae'])} | {fmt(r['mean_displacement'])} | {r['volume_flips']} |"
+            )
+        text.append("")
+    if "fitted" in tables:
+        text.extend(
+            [
+                "## Timing trained fields on the same test coordinates",
+                "",
+                "Each entry is the median across 20 designs for a seed-0 checkpoint. Speedup is the median of paired S3 latency divided by packed latency at the same anchor count. The last column counts designs with lower latency than S3.",
+                "",
+                "| Field | Batch | Gradient | Preparation (µs) | Median (µs) | P95 (µs) | M points/s | Speedup | Faster |",
+                "|---|---:|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["fitted"]:
+            text.append(
+                f"| {r['model']} | {r['batch']} | {'Yes' if r['gradient'] else 'No'} | {r['build_s'] * 1e6:.1f} | {r['median_s'] * 1e6:.1f} | {r['p95_s'] * 1e6:.1f} | {r['points_s'] / 1e6:.3f} | {fmt(r['paired_speedup'], 2)} | {fmt(r['faster'], 0)} |"
+            )
+        text.append("")
     if "box_grid" in tables:
         text.extend(
             [
@@ -1008,6 +1064,7 @@ def export_tables(output, tables, ablation):
             "normal_resolution",
             "Surface resolution on the 30 normal-supervision designs",
         ),
+        ("centers_resolution", "Surface resolution on the 20 landmark designs"),
     ):
         if key not in tables:
             continue

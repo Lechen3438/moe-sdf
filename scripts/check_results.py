@@ -23,6 +23,8 @@ from moe_sdf.evidence import (
     center_labels,
     check_curve,
     comparisons,
+    deployment_table,
+    fitted_summary,
     grid_contrasts,
     grid_summary,
     group,
@@ -33,9 +35,11 @@ from moe_sdf.evidence import (
     routing_summary,
     sampler_summary,
     scale_summary,
+    scaling_summary,
     selection_tables,
     subset_rows,
     summary,
+    surface_contrasts,
     sweep_summary,
 )
 from moe_sdf.matrix import jobs
@@ -352,6 +356,7 @@ def check_secondary(root, main):
     check_packed(root, main, history)
     check_frozen(root, main)
     check_benchmarks(root)
+    check_fitted_time(root, history)
     print("Validation histories", sum(len(d["runs"]) for d in history.values()), "fits")
 
 
@@ -582,6 +587,11 @@ def check_grids(root, name, count, source):
     grids = data["rows"]
     check_csv(root / f"{name}_summary.csv", grid_summary(grids))
     check_csv(root / f"{name}_paired.csv", grid_contrasts(grids))
+    if name in ("normal_resolution", "centers_resolution"):
+        pairs = (
+            TUNED_CONTRASTS if name == "normal_resolution" else CENTER_CLOCK_CONTRASTS
+        )
+        check_csv(root / f"{name}_models.csv", surface_contrasts(grids, pairs))
     check(
         len(grids)
         == len({(r["key"], r["resolution"], r["variant"]) for r in grids})
@@ -607,6 +617,58 @@ def check_grids(root, name, count, source):
             f"Wrong grid settings for {key}",
         )
     print(f"{name:18} {len(grids)} extraction records")
+
+
+def check_fitted_time(root, history):
+    source = read(root / "fitted_inference.json")
+    measured = source["rows"]
+    truth = {r["key"]: r for r in read(root / "centers.json")["runs"] if r["seed"] == 0}
+    target = {(k, b, g) for k in truth for b in (1, 1024) for g in (True, False)}
+    check(
+        source["source"] == "centers"
+        and source["seed"] == 0
+        and source["dtype"] == "float32"
+        and source["config"]
+        == dict(
+            batches=[1, 1024], threads=1, warmup=5, repeats=21, device="cpu", chunk=2048
+        )
+        and len(measured) == 560
+        and {(r["key"], r["batch"], r["gradient"]) for r in measured} == target,
+        "Missing fitted-field timing cells or invalid settings",
+    )
+    for r in measured:
+        key = r["key"]
+        fit = truth[key]
+        mid, k = fit["model"], fit["config"]["k"]
+        label = (
+            "B0" if mid == "B0" else f"{mid}{'P' if mid.startswith('L') else ''}@{k}"
+        )
+        check(
+            r["best_sha256"] == history["centers"]["runs"][key]["best_sha256"]
+            and r["model"] == label
+            and r["id"] == fit["id"]
+            and r["hot_bytes"]
+            == (
+                79168
+                if mid.startswith("L")
+                else fit.get("packed_bytes") or fit["state_bytes"]
+            )
+            and 0 < r["median_s"] <= r["p95_s"]
+            and r["build_s"] >= 0
+            and math.isclose(r["points_s"], r["batch"] / r["median_s"]),
+            f"Unexpected fitted timing record for {key}",
+        )
+    table = fitted_summary(measured)
+    check_csv(root / "fitted_inference_summary.csv", table)
+    deployed = deployment_table(
+        list(truth.values()), read(root / "centers_export.json")["rows"], table
+    )
+    check(
+        len(deployed) == 7 and all(r["designs"] == 20 for r in deployed),
+        "Wrong deployment sample",
+    )
+    check_csv(root / "deployment.csv", deployed)
+    print("Fitted snapshots ", len(measured), "timing cells")
 
 
 def check_benchmarks(root):
@@ -678,6 +740,7 @@ def check_benchmarks(root):
             )
         print(f"{name:16} {len(cells):4} timing cells")
     check_csv(root / "inference_summary.csv", inference_summary(primary))
+    check_csv(root / "scaling.csv", scaling_summary(primary))
     check_csv(root / "rank_inference.csv", inference_summary(ranked, ranked=True))
 
 

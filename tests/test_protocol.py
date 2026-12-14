@@ -57,6 +57,7 @@ def test_replication_excludes_both_previous_cohorts():
 
 
 def test_center_comparison_is_design_disjoint_and_never_pools_anchor_counts():
+    from moe_sdf.diagnostics import grid_jobs
     from moe_sdf.evidence import CENTER_CONTRASTS, center_labels, matched_fits
 
     earlier = json.loads(Path("manifests/thingi10k_normals.json").read_text())
@@ -96,6 +97,14 @@ def test_center_comparison_is_design_disjoint_and_never_pools_anchor_counts():
     control = config("configs/experiments/clock_centers.yaml")
     assert control["shapes"] == [r["id"] for i, r in enumerate(shapes) if i % 4 < 2]
     assert control["k"] == 512 and len(list(jobs(control))) == 40
+    grid = config("configs/experiments/centers_resolution.yaml")
+    sources = dict((key, settings) for key, settings, _ in jobs(c))
+    planned = list(grid_jobs(grid, "centers_resolution"))
+    assert len(planned) == 80
+    for key, cfg, _ in planned:
+        assert cfg["seed"] == 0 and cfg["resolution"] == 256
+        assert cfg["model"] == "B0" or cfg["k"] == 512
+        assert sources[key]["k"] == cfg["k"]
 
 
 def test_logged_settings_and_seed_match():

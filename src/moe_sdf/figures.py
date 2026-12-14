@@ -661,7 +661,9 @@ def normal_plot(tables, path):
         fig.subplots_adjust(wspace=0.37, top=0.85, bottom=0.15)
         for arm, title, col, marker in arms:
             ax = axes[0] if arm == "distance" else axes[1]
-            tidy(ax, "A   Distance loss" if arm == "distance" else "B   With normal loss")
+            tidy(
+                ax, "A   Distance loss" if arm == "distance" else "B   With normal loss"
+            )
             for mid, line in zip(models, ["o-", "s--", "^-", "D-"]):
                 vals = [
                     r for r in tables["tuning"] if r["arm"] == arm and r["model"] == mid
@@ -803,7 +805,71 @@ def center_plot(tables, path):
         common_key(fig, axes[0].get_legend_handles_labels()[0], 4, 1.0)
 
 
+def deployment_plot(rows, path):
+    """Pareto comparisons for actual seed-0 models, including packed predictions."""
+    with sheet(path, 1, 3, (12.2, 3.65), sharey=True) as (fig, axes):
+        fig.subplots_adjust(top=0.86, wspace=0.13)
+        for ax, key, title, unit in zip(
+            axes,
+            ["batch_ms", "gradient_ms", "hot_bytes"],
+            ["A   Distance values", "B   Spatial gradients", "C   Inference storage"],
+            ["1,024 points (ms)", "1,024 points (ms)", "Packed tensors (KiB)"],
+        ):
+            tidy(ax, title)
+            scale = 1024 if key == "hot_bytes" else 1.0
+            edge = sorted(
+                (r[key] / scale, r["mae"] * 1000) for r in rows if r["pareto_" + key]
+            )
+            ax.plot(*zip(*edge), color=MUTE, lw=1.1, ls="--", zorder=1)
+            for r in rows:
+                mid, _, k = r["model"].partition("@")
+                col = color(mid.removesuffix("P"))
+                marker = {"B0": "X", "S3": "^", "L3P": "D", "L4P": "o"}[mid]
+                ax.scatter(
+                    r[key] / scale,
+                    1000 * r["mae"],
+                    marker=marker,
+                    facecolor="white" if k == "64" else col,
+                    edgecolor=col,
+                    s=50,
+                    lw=1.4,
+                    zorder=3,
+                )
+            ax.set_xlabel(unit)
+            ax.margins(x=0.13, y=0.16)
+        axes[0].set_ylabel("Seed-0 test MAE × 1,000")
+        key = [
+            Line2D(
+                [],
+                [],
+                marker=marker,
+                ls="none",
+                c=color(mid.removesuffix("P")),
+                label=mid,
+            )
+            for mid, marker in zip(["B0", "S3", "L3P", "L4P"], ["X", "^", "D", "o"])
+        ]
+        key.extend(
+            [
+                Line2D(
+                    [],
+                    [],
+                    marker="o",
+                    mfc="white",
+                    c=MUTE,
+                    ls="none",
+                    label="64 anchors",
+                ),
+                Line2D([], [], marker="o", c=MUTE, ls="none", label="512 anchors"),
+                Line2D([], [], ls="--", c=MUTE, label="Pareto frontier"),
+            ]
+        )
+        common_key(fig, key, 7, 0.99)
+
+
 def plot_study(tables, folder):
+    if "deployment" in tables:
+        deployment_plot(tables["deployment"], folder / "deployment.png")
     if "centers" in tables and "centers_export_summary" in tables:
         center_plot(tables, folder / "centers.png")
     if "capacity_timings" in tables and "rank_budget" in tables:
