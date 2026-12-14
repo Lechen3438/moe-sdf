@@ -57,7 +57,7 @@ MI differs from D0 in its initial scale, lower bound and distance arithmetic. Us
 
 Every penalty except the monotone network has an exact inner-product form $\tilde q^\top\tilde k_j+c_j$ up to a term shared by all experts. The anisotropic case uses $\tilde q=[q/\sqrt\tau,\ x,\ \operatorname{vec}(xx^\top)]$ and $\tilde k_j=[k_j/\sqrt\tau,\ 2M_jp_j,\ -\operatorname{vec}(M_j)]$ with $M_j=(I-n_jn_j^\top)/(2\ell_t^2)+n_jn_j^\top/(2\ell_n^2)$ and $c_j=-p_j^\top M_jp_j$. [Tests](../tests/test_modulated_attention.py) check these identities to $10^{-10}$ in FP64. The cached L variants do not consume them yet.
 
-Each evaluation writes `diagnostics.json` next to the checkpoint and stores the same values under `routing.diagnostics`. It reports attention entropy and effective expert count, the weight on the nearest 1, 4 and 16 anchors, the weight beyond $3\,r_K$, the Gini coefficient of mean expert usage, the number of experts with mean usage below $10^{-4}$, and the scales divided by $r_K$. Fits of the earlier model IDs record the same fields from now on. None of these variants has measured results yet.
+Each evaluation writes `diagnostics.json` next to the checkpoint and stores the same values under `routing.diagnostics`. It reports attention entropy and effective expert count, the weight on the nearest 1, 4 and 16 anchors, the weight beyond $3\,r_K$, the Gini coefficient of mean expert usage, the number of experts with mean usage below $10^{-4}$, and the scales divided by $r_K$. Fits of the earlier model IDs record the same fields from now on. [Development results](modulation.md#development-results) cover five files.
 
 ## Choosing K anchors
 

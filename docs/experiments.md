@@ -30,7 +30,7 @@ The [measured tables](../reports/tables.md) and [run counts](../results/run_plan
 | L3 | Separable, orthogonal content plus Sobol spatial landmarks | Shared Gaussian | CVT |
 | L4 | As in L3 with learned spatial locations, keeping the initial quadrature weights | Shared Gaussian | CVT |
 
-The M variants and I0 use the [pluggable router](method.md#pluggable-routers-in-spacing-units). [modulation_dev.yaml](../configs/experiments/modulation_dev.yaml) plans them on the five development objects with three seeds. It has not been run. CVT denotes four weighted medoid updates starting from FPS. The table describes the current study. In earlier experiments the S and L variants use the sampler in the archived configuration. [Method details](method.md) include the formulas, initializations and memory costs.
+The M variants and I0 use the [pluggable router](method.md#pluggable-routers-in-spacing-units). [modulation_dev.yaml](../configs/experiments/modulation_dev.yaml) plans them on the five development objects with three seeds. [Results](modulation.md#development-results) cover 165 fits. CVT denotes four weighted medoid updates starting from FPS. The table describes the current study. In earlier experiments the S and L variants use the sampler in the archived configuration. [Method details](method.md) include the formulas, initializations and memory costs.
 
 ## Primary training protocol
 
