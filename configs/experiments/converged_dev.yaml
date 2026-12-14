@@ -9,6 +9,7 @@ batch: 512
 eik_points: 64
 validate: 200
 eta_min: 1.0e-4
+ell_knn_scale: 1.0
 k: 64
 width: 48
 regular_width: 96

@@ -1,0 +1,5 @@
+# Both resolutions and the padded grid share the same 120 fitted fields.
+extends: tuned_normal
+seeds: [0]
+resolution: 256
+surface_points: 100000

@@ -3,6 +3,7 @@
 import hashlib
 import importlib.metadata
 import json
+import math
 import os
 import platform
 import sys
@@ -13,8 +14,8 @@ import numpy as np
 import torch
 from torch.nn.functional import cosine_similarity
 
-from .data import digest, save_json
-from .models import make
+from .data import AUDITED_DATASETS, digest, save_json
+from .models import make, model_config
 from .sampling import audit_sampling
 
 
@@ -40,6 +41,12 @@ def get_data(c):
     a["meta"] = json.loads(str(a["meta"]))
     if a["meta"]["settings"] != c["data"]:
         raise ValueError("Prepared query settings differ from the run configuration")
+    if a["meta"]["id"] != c["id"]:
+        raise ValueError("Prepared shape ID differs from the run configuration")
+    if c["dataset"] in AUDITED_DATASETS and not a["meta"].get("sign_audit"):
+        raise ValueError(
+            "The confirmation cohort requires audited signs. Prepare data again."
+        )
     if (
         c["dataset"] != "synthetic"
         and digest(Path("manifests") / (c["dataset"] + ".json"))
@@ -52,37 +59,11 @@ def get_data(c):
 def anchors(c, a):
     model = c["model"]
     if model in ("B0", "regular", "BM"):
-        if model == "BM":
-            w, k, d, e = c["width"], c["k"], c["query"], c["embedding"]
-            target = (
-                4 * w
-                + (w + 1) * w
-                + (w + 1) * d
-                + k * (d + e)
-                + (13 + e) * w
-                + 2 * (w + 1) * w
-                + w
-                + 2
-            )
-            c["regular_width"] = min(
-                range(4, 1025),
-                key=lambda z: abs(
-                    5 * z + 1 + (c["regular_depth"] - 1) * z * (z + 1) - target
-                ),
-            )
         return np.array([], dtype=int), {}
-    method = {
-        "B1": "random",
-        "D0": "random",
-        "D1": "random",
-        "DC": "random",
-        "DF": "random",
-        "P0": "fps",
-        "P1": "geometry",
-    }.get(model, c["sampler"])
+    method = model_config(c)["sampler"]
     if method is None:
         raise ValueError("First freeze the development sampler")
-    sampler_tag = "geometry_cvt_v3" if method == "geometry" else method
+    sampler_tag = (method, "normal48_cvt_v3")
     key = hashlib.sha256(
         str(
             (
@@ -109,7 +90,7 @@ def gradient(y, x, graph=False):
     return torch.autograd.grad(y.sum(), x, create_graph=graph)[0]
 
 
-def loss(model, x, y, p, n, c, rng):
+def loss(model, x, y, p, n, c, rng, surface_rng=None):
     sdf, eik, surf, normal = c["weights"]
 
     def draw(count):
@@ -124,7 +105,12 @@ def loss(model, x, y, p, n, c, rng):
             value + eik * (gradient(model(z), z, True).norm(dim=1) - 1).square().mean()
         )
     if surf or normal:
-        i = torch.randint(len(p), (c["eik_points"],), generator=rng, device=x.device)
+        # Auxiliary supervision must not change any subsequent SDF or Eikonal draw.
+        if surface_rng is None:
+            raise ValueError("Surface supervision needs its own random generator")
+        i = torch.randint(
+            len(p), (c["eik_points"],), generator=surface_rng, device=x.device
+        )
         z = p[i].requires_grad_(True)
         out = model(z)
         value = value + surf * out.abs().mean()
@@ -158,7 +144,18 @@ def restore(path, device="cpu"):
     return m.to(device).eval().requires_grad_(False), c
 
 
+def elapsed_update(optimizer, c, elapsed):
+    """Apply a shared cosine decay by elapsed budget fraction, preserving group scales."""
+    ratio = min(1.0, elapsed / c["seconds"])
+    floor = float(c["eta_min"])
+    for group in optimizer.param_groups:
+        group["lr"] = (
+            floor + (group["initial_lr"] - floor) * (1 + math.cos(math.pi * ratio)) / 2
+        )
+
+
 def fit(c: dict, directory: Path, resume=True):
+    c = model_config(c)
     directory.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(c["threads"])
     torch.manual_seed(c["seed"])
@@ -169,18 +166,16 @@ def fit(c: dict, directory: Path, resume=True):
         device
     )
     rng = torch.Generator(device=device).manual_seed(c["seed"] + 1000)
+    surface_rng = (
+        torch.Generator(device=device).manual_seed(c["seed"] + 2000)
+        if any(c["weights"][2:])
+        else None
+    )
     x, y, p, n = [torch.from_numpy(a[k]).to(device) for k in ("x", "y", "p", "n")]
     train, val = [torch.from_numpy(a["split"] == i).to(device) for i in (0, 1)]
     vx, vy = x[val], y[val]
     x, y = x[train], y[train]
-    lr_scale = (
-        5.0
-        if (
-            c["model"] in ("D1", "DC", "S2", "L2")
-            and c.get("gate_lr_scale", 1.0) == 1.0
-        )
-        else float(c.get("gate_lr_scale", 1.0))
-    )
+    lr_scale = float(c.get("gate_lr_scale", 1.0))
     if (
         lr_scale != 1.0
         and getattr(model, "rho", None) is not None
@@ -205,12 +200,24 @@ def fit(c: dict, directory: Path, resume=True):
     elapsed, step, curve, best_mae = 0.0, 0, [], float("inf")
     if last.exists() and resume:
         state = torch.load(last, map_location="cpu", weights_only=True)
-        if state["config"] != c or state["source"] != a["meta"]["sha256"]:
+        if (
+            model_config(state["config"]) != c
+            or state["source"] != a["meta"]["sha256"]
+            or state.get("manifest", a["meta"]["manifest"]) != a["meta"]["manifest"]
+        ):
             raise ValueError("Resume inputs differ. Use a new experiment name.")
+        if not best.exists():
+            raise ValueError(
+                "Resume requires both last.pt and the validation-selected best.pt"
+            )
         model.load_state_dict(state["weights"])
         optimizer.load_state_dict(state["optimizer"])
         schedule.load_state_dict(state["scheduler"])
         rng.set_state(state["rng"])
+        if surface_rng is not None:
+            if "surface_rng" not in state:
+                raise ValueError("Missing the auxiliary surface sampling state")
+            surface_rng.set_state(state["surface_rng"])
         torch.set_rng_state(state["cpu_rng"])
         curve = state["curve"]
         step, elapsed, best_mae = state["step"], state["elapsed"], state["best_mae"]
@@ -232,21 +239,29 @@ def fit(c: dict, directory: Path, resume=True):
         torch.cuda.reset_peak_memory_stats()
     sync(device)
     start = perf_counter() - elapsed
+    by_time = c.get("lr_schedule") == "elapsed"
+    if by_time:
+        period = c["seconds"] / math.ceil(c["steps"] / c["validate"])
+        next_check = (math.floor(elapsed / period) + 1) * period
     while step < c["steps"] and (c["seconds"] is None or elapsed < c["seconds"]):
+        if by_time:
+            elapsed_update(optimizer, c, elapsed)
         optimizer.zero_grad(set_to_none=True)
-        value = loss(model, x, y, p, n, c, rng)
+        value = loss(model, x, y, p, n, c, rng, surface_rng)
         value.backward()
         torch.nn.utils.clip_grad_norm_(
             model.parameters(), float("inf"), error_if_nonfinite=True
         )
         optimizer.step()
-        schedule.step()
+        if not by_time:
+            schedule.step()
         step += 1
         if c["seconds"] is not None:
             sync(device)
             elapsed = perf_counter() - start
+        due = elapsed >= next_check if by_time else step % c["validate"] == 0
         if (
-            step % c["validate"]
+            not due
             and step < c["steps"]
             and (c["seconds"] is None or elapsed < c["seconds"])
         ):
@@ -269,13 +284,19 @@ def fit(c: dict, directory: Path, resume=True):
             )
         sync(device)
         elapsed = perf_counter() - start
+        if by_time:
+            next_check = (math.floor(elapsed / period) + 1) * period
         curve.append(
             dict(
                 step=step, seconds=elapsed, loss=float(value.detach()), mae=mae, ell=ell
             )
         )
         entry = dict(
-            config=c, weights=model.state_dict(), step=step, source=a["meta"]["sha256"]
+            config=c,
+            weights=model.state_dict(),
+            step=step,
+            source=a["meta"]["sha256"],
+            manifest=a["meta"]["manifest"],
         )
         if mae < best_mae:
             best_mae = mae
@@ -286,6 +307,11 @@ def fit(c: dict, directory: Path, resume=True):
                 optimizer=optimizer.state_dict(),
                 scheduler=schedule.state_dict(),
                 rng=rng.get_state(),
+                **(
+                    {"surface_rng": surface_rng.get_state()}
+                    if surface_rng is not None
+                    else {}
+                ),
                 cpu_rng=torch.get_rng_state(),
                 elapsed=elapsed,
                 curve=curve,
@@ -295,6 +321,9 @@ def fit(c: dict, directory: Path, resume=True):
         )
         save_json(directory / "curve.json", curve)
     return dict(
+        source_sha256=a["meta"]["sha256"],
+        manifest_sha256=a["meta"]["manifest"],
+        best_step=min(curve, key=lambda row: row["mae"])["step"],
         train_s=elapsed,
         steps=step,
         val_mae=best_mae,

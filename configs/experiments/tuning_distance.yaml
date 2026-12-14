@@ -1,0 +1,8 @@
+# Equal development budgets across the four field families.
+extends: kernel_dev
+models: [B0, S1, S3, L3]
+sweep:
+  B0: {lr: [0.002, 0.004]}
+  S1: {lr: [0.002, 0.004]}
+  S3: {lr: [0.002, 0.004]}
+  L3: {lr: [0.002, 0.004]}

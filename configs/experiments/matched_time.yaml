@@ -1,0 +1,8 @@
+# Cap by elapsed training time. A generous step cap prevents runaway runs.
+extends: subset
+seconds: 5
+steps: 4000
+validate: 800
+lr_schedule: elapsed
+seeds: [0]
+models: [B0, BM, SF, S1, S2, S3, L2, L3]

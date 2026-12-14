@@ -1,0 +1,46 @@
+{
+  "rule": "First design in the smallest and largest face-count bands, the largest seed-mean L3 test MAE and the case that motivated the initial-scale comparison.",
+  "examples": {
+    "simple": {
+      "id": "311329",
+      "triangles": 28,
+      "slice_axis": "z",
+      "coordinate": 0.020459936931729317,
+      "seed": 0
+    },
+    "detailed": {
+      "id": "98480",
+      "triangles": 13150,
+      "slice_axis": "x",
+      "coordinate": 0.15094566345214844,
+      "seed": 0
+    },
+    "failure": {
+      "id": "82471",
+      "triangles": 756,
+      "slice_axis": "y",
+      "coordinate": 0.0427015945315361,
+      "seed": 0
+    },
+    "initialization": {
+      "id": "113342",
+      "triangles": 198,
+      "slice_axis": "y",
+      "coordinate": 0.02564070001244545,
+      "seed": 0
+    },
+    "centers": {
+      "rule": "First admitted design in each face-count band of the landmark experiment.",
+      "ids": [
+        "1716284",
+        "68659",
+        "112928",
+        "1228193",
+        "1146169"
+      ],
+      "seed": 0,
+      "k": 512,
+      "resolution": 256
+    }
+  }
+}

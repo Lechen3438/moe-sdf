@@ -1,6 +1,7 @@
 """Build tables and plots from per-run JSON and selected local checkpoints."""
 
 import csv
+import io
 import json
 from pathlib import Path
 
@@ -11,6 +12,51 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from .data import save_json
+from .evidence import (
+    CENTER_CLOCK_CONTRASTS,
+    CENTER_CONTRASTS,
+    CONTRASTS,
+    CONTROL_CONTRASTS,
+    REPLICATION_CONTRASTS,
+    ROW_CONTRASTS,
+    SUBSET_CONTRASTS,
+    TIME_CONTRASTS,
+    anchor_tables,
+    as_bounded,
+    avg,
+    center_export_tables,
+    center_labels,
+    comparisons,
+    deployment_fits,
+    deployment_table,
+    fitted_summary,
+    grid_contrasts,
+    grid_summary,
+    group,
+    inference_summary,
+    learning_summary,
+    matched_fits,
+    packed_summary,
+    rank_tables,
+    routing_summary,
+    row_budget_controls,
+    sampler_summary,
+    scale_summary,
+    scaling_summary,
+    selection_tables,
+    sensitivity_table,
+    subset_rows,
+    summary,
+    surface_contrasts,
+    sweep_summary,
+)
+from .tuning import (
+    ARMS,
+    TUNED_CONTRASTS,
+    design_sensitivity,
+    normal_effect,
+    tuning_table,
+)
 
 BLUE = "#1d5377"
 TEAL = "#008b81"
@@ -35,72 +81,13 @@ def read(root, name):
 def write_csv(path, rows):
     if not rows:
         return
-    with path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def group(rows, field):
-    return {
-        s: [r for r in rows if r[field] == s]
-        for s in dict.fromkeys(r[field] for r in rows)
-    }
-
-
-def avg(rows, key):
-    values = [r[key] for r in rows if r.get(key) is not None]
-    return float(np.mean(values)) if values else None
-
-
-def summary(rows, category=False):
-    output = []
-    fields = [
-        "mae",
-        "rmse",
-        "near_mae",
-        "far_mae",
-        "sign",
-        "iou",
-        "chamfer",
-        "f005",
-        "f01",
-        "oriented",
-        "absolute",
-        "parameters",
-        "train_s",
-        "steps",
-        "latency_us",
-        "state_bytes",
-        "mesh_s",
-        "export_bytes",
-    ]
-    for dataset, data in group(rows, "dataset").items():
-        for label, items in (
-            group(data, "category") if category else {"all": data}
-        ).items():
-            for mid, runs in group(items, "model").items():
-                valid = [r for r in runs if r["status"] == "complete"]
-                shapes = group(valid, "id")
-                row = dict(
-                    dataset=dataset,
-                    category=label,
-                    model=mid,
-                    shapes=len(shapes),
-                    runs=len(valid),
-                    failed=sum(r["status"] == "failed" for r in runs),
-                    pending=sum(r["status"] == "pending" for r in runs),
-                    mesh_failed=sum("mesh_failure" in r for r in valid),
-                )
-                for key in fields:
-                    values = [avg(v, key) for v in shapes.values()]
-                    values = [v for v in values if v is not None]
-                    row[key] = float(np.mean(values)) if values else None
-                    row[key + "_sd"] = (
-                        float(np.std(values, ddof=1)) if len(values) > 1 else None
-                    )
-                output.append(row)
-    return output
+    buf = io.StringIO(newline="")
+    writer = csv.DictWriter(buf, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    content = buf.getvalue()
+    if not path.exists() or path.read_text(encoding="utf-8") != content:
+        path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def paired(rows):
@@ -111,11 +98,16 @@ def paired(rows):
         for mid, runs in by_model.items():
             if mid == "B0" or "B0" not in by_model:
                 continue
-            ref = group(by_model["B0"], "id")
+            matched = {}
+            for a, b in matched_fits(items, mid, "B0"):
+                if a.get("mae") is not None and b.get("mae") is not None:
+                    matched.setdefault(a["id"], []).append((a["mae"], b["mae"]))
+            # Preserve the archived operation and object order on the common seeds.
             diffs = [
-                avg(v, "mae") - avg(ref[s], "mae")
-                for s, v in group(runs, "id").items()
-                if s in ref
+                np.mean([a for a, _ in matched[sid]])
+                - np.mean([b for _, b in matched[sid]])
+                for sid in group(runs, "id")
+                if sid in matched
             ]
             if not diffs:
                 continue
@@ -509,157 +501,648 @@ def converged_plots(conv_rows, multi_rows, folder):
         save(fig, folder / "converged_field-37275.png")
 
 
-def summarize(root: Path, output: Path):
+STUDIES = [
+    ("main", "Independent designs at 1,000 updates"),
+    ("controls", "Follow-up controls on the 50 primary designs"),
+    ("replication", "Replication on 20 new designs"),
+    ("tuned_distance", "Distance supervision on 30 additional designs"),
+    ("tuned_normal", "Distance and normal supervision on the same 30 designs"),
+    ("centers", "Fixed and learned spatial centers on 20 additional designs"),
+    ("row_budget", "Exact control at 128 query rows on the same 20 designs"),
+    ("clock_distance", "Five seconds with tuned distance supervision"),
+    ("clock_normal", "Five seconds with tuned normal supervision"),
+    ("clock_centers", "Five-second fits at 512 anchors on the landmark subset"),
+    ("subset", "Conditional experts and controls on the same ten designs"),
+    ("matched_time", "Five-second fits on the ten-design subset"),
+    ("kernel_dev", "Feature selection on the five development objects"),
+    ("centers_dev", "Learned centers on the five development objects"),
+    ("converged_multi", "Archive · 1,000 updates, three seeds"),
+    ("converged", "Archive · 1,000 updates, seed 0"),
+    ("converged_dev", "Archive · 1,000 updates, development sampler selection"),
+    ("reduced", "Archive · 300 updates"),
+    ("timed", "Archive · nominal two-second fits"),
+    ("development", "Archive · 300 updates, development sampler selection"),
+    ("smoke", "Analytic controls"),
+]
+
+PAIRS = {
+    "main": CONTRASTS,
+    "matched_time": TIME_CONTRASTS,
+    "controls": CONTROL_CONTRASTS,
+    "replication": REPLICATION_CONTRASTS,
+    "tuned_distance": TUNED_CONTRASTS,
+    "tuned_normal": TUNED_CONTRASTS,
+    "clock_distance": TUNED_CONTRASTS,
+    "clock_normal": TUNED_CONTRASTS,
+    "centers": CENTER_CONTRASTS,
+    "row_budget": ROW_CONTRASTS,
+    "clock_centers": CENTER_CLOCK_CONTRASTS,
+    "subset": SUBSET_CONTRASTS,
+}
+
+
+def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
+    from .figures import design_plot, plot_study
+
     folder = output / "figures"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in [
-        "reduced",
-        "smoke",
-        "timed",
-        "development",
-        "main",
-        "converged_dev",
-        "converged",
-        "converged_multi",
-    ]:
-        runs = read(root, name).get("runs", [])
-        if name == "main":
-            # Combine the two matched cohorts without pooling their statistics.
-            runs = read(root, "reduced").get("runs", []) + runs
+    names = [name for name, _ in STUDIES] + [
+        "cost",
+        "ablation",
+        "dev_scale",
+        "higher_k",
+        "rank_budget",
+        "sensitivity",
+        "tuning_distance",
+        "tuning_normal",
+        "rates_distance",
+        "rates_normal",
+    ]
+    data = {name: read(root, name) for name in names}
+    all_rows = {name: d.get("runs", []) for name, d in data.items()}
+    tables = {}
+    primary = all_rows["main"]
+    for name, _ in STUDIES:
+        runs = all_rows[name]
         if not runs:
             continue
-        table = summary(runs)
+        if name == "subset":
+            runs = subset_rows(primary, runs)
+        if name == "centers":
+            runs = center_labels(runs)
+        if name == "row_budget":
+            runs = row_budget_controls(all_rows["centers"], runs)
+        table = summary(runs, extended=name in PAIRS or name == "kernel_dev")
+        tables[name] = table
         write_csv(root / f"{name}_summary.csv", table)
-        if name == "converged_multi":
-            rows = [r for r in runs if r["status"] == "complete"]
-            if rows:
-                write_csv(root / "converged_paired.csv", paired(rows))
-        if name == "reduced":
-            write_csv(root / "by_category.csv", summary(runs, True))
-            rows = [r for r in runs if r["status"] == "complete"]
-            write_csv(root / "paired.csv", paired(rows))
-            if rows and len(rows) == len(runs):
-                tradeoffs(table, folder)
-                abl = [
-                    r
-                    for r in read(root, "ablation").get("runs", [])
-                    if r["status"] == "complete"
-                ]
-                diagnostics(rows, abl, folder)
-                if Path(rows[0]["output"]).is_dir():
-                    worst = geometry(rows, folder)
-                    save_json(root / "examples.json", dict(worst_l1=worst))
-    conv_rows = [
-        r for r in read(root, "converged").get("runs", []) if r["status"] == "complete"
-    ]
-    multi_rows = [
-        r
-        for r in read(root, "converged_multi").get("runs", [])
-        if r["status"] == "complete"
-    ]
-    if conv_rows:
-        converged_plots(conv_rows, multi_rows, folder)
-    export_tables(root, output)
+        if name in ("reduced", "converged_multi"):
+            completed = [r for r in runs if r["status"] == "complete"]
+            file = "paired.csv" if name == "reduced" else "converged_paired.csv"
+            write_csv(root / file, paired(completed))
+        if name in PAIRS:
+            comparison = comparisons(
+                subset_rows(primary, runs) if name == "controls" else runs,
+                PAIRS[name],
+                projected=name in ("main", "subset", "matched_time"),
+            )
+            tables[name + "_paired"] = comparison
+            write_csv(root / f"{name}_paired.csv", comparison)
+    if primary:
+        selection = selection_tables(primary + all_rows["replication"])
+        for name, table in selection.items():
+            write_csv(root / f"{name}.csv", table)
+        tables.update(selection)
+        tables.update(
+            bounded=summary([as_bounded(r) for r in primary], extended=True),
+            main_by_category=summary(primary, category=True, extended=True),
+            sampling=sampler_summary(primary),
+            routing=routing_summary(primary),
+        )
+        for key in ("bounded", "main_by_category", "sampling", "routing"):
+            write_csv(root / f"{key}.csv", tables[key])
+        write_csv(
+            root / "main_by_design.csv",
+            [
+                dict(
+                    id=sid,
+                    **{
+                        key: row[key]
+                        for key in (
+                            "model",
+                            "runs",
+                            "mesh_failed",
+                            "mae",
+                            "near_mae",
+                            "far_mae",
+                            "iou",
+                            "chamfer",
+                            "f01",
+                            "closed",
+                            "train_s",
+                        )
+                    },
+                )
+                for sid, items in group(primary, "id").items()
+                for row in summary(items, extended=True)
+            ],
+        )
+    if all_rows["reduced"]:
+        write_csv(root / "by_category.csv", summary(all_rows["reduced"], True))
+    if all_rows["dev_scale"]:
+        tables["scale"] = scale_summary(all_rows["kernel_dev"], all_rows["dev_scale"])
+        write_csv(root / "dev_scale_summary.csv", tables["scale"])
+    if all_rows["sensitivity"]:
+        tables["sensitivity"] = sensitivity_table(
+            all_rows["sensitivity"], data["sensitivity"]["config"]
+        )
+        write_csv(root / "sensitivity_summary.csv", tables["sensitivity"])
+    if all(all_rows[prefix + arm] for prefix in ("tuning_", "rates_") for arm in ARMS):
+        development = {
+            arm: all_rows["tuning_" + arm] + all_rows["rates_" + arm] for arm in ARMS
+        }
+        tables["tuning"] = tuning_table(development)
+        write_csv(root / "tuning.csv", tables["tuning"])
+        mapping = read(Path("manifests"), "thingi10k_confirm")["previous_designs"]
+        write_csv(
+            root / "tuning_by_design.csv", design_sensitivity(development, mapping)
+        )
+    if all(all_rows["tuned_" + arm] for arm in ARMS):
+        tables["normal_effect"] = normal_effect(
+            all_rows["tuned_distance"], all_rows["tuned_normal"]
+        )
+        write_csv(root / "normal_effect.csv", tables["normal_effect"])
+    if all(all_rows["clock_" + arm] for arm in ARMS):
+        tables["clock_effect"] = normal_effect(
+            all_rows["clock_distance"], all_rows["clock_normal"]
+        )
+        write_csv(root / "clock_effect.csv", tables["clock_effect"])
+    if all_rows["controls"]:
+        tables["controls_bounded"] = summary(
+            [as_bounded(r) for r in all_rows["controls"]], extended=True
+        )
+        tables["controls_routing"] = routing_summary(all_rows["controls"])
+        for key in ("controls_bounded", "controls_routing"):
+            write_csv(root / f"{key}.csv", tables[key])
+    packed = read(root, "packed_export").get("rows")
+    if packed:
+        tables["packed_export"] = packed_summary(packed)
+        tables["packed_metrics"] = summary(packed)[0]
+        write_csv(root / "packed_export_summary.csv", tables["packed_export"])
+    center_exports = read(root, "centers_export").get("rows")
+    if center_exports:
+        for name, rows in center_export_tables(center_exports).items():
+            tables[name] = rows
+            write_csv(root / f"{name}.csv", rows)
+    if all_rows["higher_k"]:
+        extra = anchor_tables(primary, all_rows["higher_k"])
+        if all_rows["rank_budget"]:
+            extra.update(rank_tables(all_rows["higher_k"], all_rows["rank_budget"]))
+        for name, rows in extra.items():
+            tables[name.removesuffix("_summary")] = rows
+            write_csv(root / f"{name}.csv", rows)
+    for key, aggregate in (
+        ("resolution", grid_summary),
+        ("normal_resolution", grid_summary),
+        ("centers_resolution", grid_summary),
+        ("box_grid", grid_summary),
+        ("frozen_features", sweep_summary),
+    ):
+        rows = read(root, key).get("rows", [])
+        if rows:
+            tables[key] = aggregate(rows)
+            write_csv(root / f"{key}_summary.csv", tables[key])
+            if key in ("resolution", "normal_resolution", "centers_resolution"):
+                write_csv(root / f"{key}_paired.csv", grid_contrasts(rows))
+            if key in ("normal_resolution", "centers_resolution"):
+                pairs = (
+                    TUNED_CONTRASTS
+                    if key == "normal_resolution"
+                    else CENTER_CLOCK_CONTRASTS
+                )
+                write_csv(root / f"{key}_models.csv", surface_contrasts(rows, pairs))
+    histories = read(root, "training_history")
+    if histories and all_rows["matched_time"]:
+        tables["learning"] = learning_summary(
+            primary, all_rows["matched_time"], histories, all_rows["controls"]
+        )
+        write_csv(root / "learning.csv", tables["learning"])
+    timings = read(root, "inference")
+    dense = read(root, "dense_inference")
+    capacities = [read(root, f"rank{rank}") for rank in (256, 512)]
+    if timings and all(capacities):
+        timings_by_rank = [
+            dict(rank=study["config"]["rank"], **row)
+            for study in (timings, *capacities)
+            for row in study["rows"]
+            if row["k"] == 512 and row["model"] in ("S1", "L3", "L3P")
+        ]
+        tables["capacity_timings"] = timings_by_rank
+        write_csv(
+            root / "rank_inference.csv", inference_summary(timings_by_rank, ranked=True)
+        )
+    if timings:
+        tables["timings"] = timings["rows"] + dense.get("rows", [])
+        write_csv(root / "inference_summary.csv", inference_summary(tables["timings"]))
+        tables["scaling"] = scaling_summary(tables["timings"])
+        write_csv(root / "scaling.csv", tables["scaling"])
+    fitted = read(root, "fitted_inference")
+    if fitted:
+        tables["fitted"] = fitted_summary(fitted["rows"])
+        write_csv(root / "fitted_inference_summary.csv", tables["fitted"])
+        if all_rows["centers"] and center_exports:
+            tables["deployment"] = deployment_table(
+                deployment_fits(all_rows["centers"], all_rows["row_budget"]),
+                center_exports,
+                tables["fitted"],
+            )
+            write_csv(root / "deployment.csv", tables["deployment"])
+    plot_study(tables, folder)
+    if primary:
+        design_plot(primary, folder / "designs.png")
+    if examples and primary:
+        from .examples import render_examples
+
+        render_examples(primary, root, folder)
+    if archive_plots:
+        render_archives(root, all_rows, tables, folder)
+    export_tables(output, tables, all_rows["ablation"])
+    if primary:
+        plan = ledger(data, all_rows, timings, dense)
+        if fitted:
+            plan["timing_rows"]["fitted_inference"] = len(fitted["rows"])
+        for bench in capacities:
+            if bench:
+                plan["timing_rows"][f"rank{bench['config']['rank']}"] = len(
+                    bench["rows"]
+                )
+        plan["frozen_evaluations"] = {
+            name: dict(
+                rows=len(items),
+                extraction_failures=sum("mesh_failure" in r for r in items),
+            )
+            for name in (
+                "resolution",
+                "normal_resolution",
+                "centers_resolution",
+                "box_grid",
+                "frozen_features",
+                "packed_export",
+                "centers_export",
+            )
+            if (items := read(root, name).get("rows"))
+        }
+        save_json(root / "run_plan.json", plan)
+    return tables
+
+
+def render_archives(root, all_rows, tables, folder):
+    rows = all_rows["reduced"]
+    if rows and all(r["status"] == "complete" for r in rows):
+        tradeoffs(tables["reduced"], folder)
+        diagnostics(
+            rows, [r for r in all_rows["ablation"] if r["status"] == "complete"], folder
+        )
+        if Path(rows[0]["output"]).is_dir():
+            worst = geometry(rows, folder)
+            save_json(root / "examples.json", dict(worst_l1=worst))
+    conv = [r for r in all_rows["converged"] if r["status"] == "complete"]
+    multi = [r for r in all_rows["converged_multi"] if r["status"] == "complete"]
+    if conv:
+        converged_plots(conv, multi, folder)
     bench = read(root, "cpu_benchmark").get("rows", [])
     if bench:
         scale_plot(bench, folder)
 
 
-def export_tables(root, output):
-    """Render measured tables separately so a rerun preserves the written discussion."""
+def ledger(data, all_rows, timings, dense):
+    plan = dict(
+        hardware=timings.get("environment"),
+        max_total_gpu_hours=data["main"]["config"].get("max_total_gpu_hours"),
+        primary=dict(
+            dataset="thingi10k_confirm",
+            source="main",
+            steps=data["main"]["config"]["steps"],
+            design="One file per Thing ID. Each band has ten designs. Average seeds within design.",
+            role="Test queries on independently fitted objects.",
+        ),
+        subset="The first two entries of each confirmation band, paired to the same main rows.",
+        cost_probe=dict(
+            shape="37322",
+            scope="Archived eight-step probe with one validation under concurrent load.",
+            seconds_per_step={
+                r["model"]: r["train_s"] / r["steps"]
+                for r in all_rows["cost"]
+                if r["status"] == "complete"
+            },
+        ),
+        status={},
+        timing_rows={
+            name: len(obj.get("rows", []))
+            for name, obj in (("inference", timings), ("dense_inference", dense))
+        },
+    )
+    for name, rows in all_rows.items():
+        if not rows:
+            continue
+        valid = [r for r in rows if r["status"] == "complete"]
+        plan["status"][name] = dict(
+            total=len(rows),
+            completed=len(valid),
+            failed=sum(r["status"] == "failed" for r in rows),
+            pending=sum(r["status"] == "pending" for r in rows),
+            mesh_failures=sum("mesh_failure" in r for r in valid),
+            shapes=len({r["id"] for r in valid}),
+            seeds=sorted({r["seed"] for r in valid}),
+            steps=sorted({r["steps"] for r in valid}),
+            summed_training_seconds=sum(r["train_s"] for r in valid),
+        )
+    return plan
+
+
+def fmt(value, digits=5):
+    return "—" if value is None else f"{value:.{digits}f}"
+
+
+def export_tables(output, tables, ablation):
+    """Write measured tables without modifying the research discussion."""
     text = [
         "# Measured results",
         "",
-        "Each row averages seeds inside each shape before averaging shapes. SD denotes the sample standard deviation across shapes.",
+        "Each design receives equal weight after averaging its seeds. SD is the sample standard deviation across designs or, for the archives, files. Distances use normalized coordinates. A dash marks an unavailable value.",
+        "",
+        "Extraction failures count toward the closed-surface denominator. Chamfer and F-score use successful extractions. Training times include validation and may reflect parallel load. Use the dedicated inference benchmark for latency.",
         "",
     ]
-    for label, name in [
-        ("Thingi10K, converged 1,000-step comparison (12 models)", "converged"),
-        (
-            "Thingi10K, converged 3-seed comparison (separable and linear)",
-            "converged_multi",
-        ),
-        ("Thingi10K, converged development selection", "converged_dev"),
-        ("Thingi10K, fixed steps (300-step baseline)", "reduced"),
-        ("ShapeNet, fixed steps", "main"),
-        ("Thingi10K, nominal two seconds", "timed"),
-        ("Analytic controls", "smoke"),
+    for name, label in [
+        STUDIES[0],
+        ("bounded", "Same fits with a box lower bound"),
+        *STUDIES[1:],
     ]:
-        runs = read(root, name).get("runs", [])
+        runs = tables.get(name)
         if not runs:
+            continue
+        text.extend(["## " + label, ""])
+        if name == "subset":
+            text.extend(
+                [
+                    "Shared models reuse the corresponding primary rows. Only the five additional models required extra training.",
+                    "",
+                ]
+            )
+        if name == "bounded":
+            text.extend(
+                [
+                    "The projection uses three input half-extents per object. It adds no optimizer steps.",
+                    "",
+                ]
+            )
+        if name == "controls":
+            text.extend(
+                [
+                    "The three new controls share the primary budget. Their contrasts reuse the corresponding original S0, S1 and S2 fits.",
+                    "",
+                ]
+            )
+        if name == "replication":
+            text.extend(
+                [
+                    "The separate replication excludes all preceding design IDs. These estimates are never pooled with the first 50.",
+                    "",
+                ]
+            )
+        if name == "centers":
+            text.extend(
+                [
+                    "The number after @ is the anchor count. L3 keeps its spatial centers fixed. L4 starts identically and fits the center coordinates. Each cache has 128 rows. B0 has no anchors and is shared by both comparisons.",
+                    "",
+                ]
+            )
+        if name == "row_budget":
+            text.extend(
+                [
+                    "This post hoc comparison adds only S3 at 128 anchors. The two 512-anchor caches also evaluate 128 rows. Other results reuse the landmark cohort. The number after @ denotes surface anchors.",
+                    "",
+                ]
+            )
+        if name in ("tuned_distance", "tuned_normal"):
+            text.extend(
+                [
+                    "These fits use rates selected by development validation for each model and loss. The normal arm adds 64 oriented surface samples per update. Both arms have the same distance and Eikonal draws.",
+                    "",
+                ]
+            )
+        if name == "converged_multi":
+            text.extend(
+                [
+                    "The historical main split has ten files from three designs. Its seed-0 records overlap the single-seed study. These archives are separate from the independent-design comparison.",
+                    "",
+                ]
+            )
+        text.extend(
+            [
+                "| Model | Objects | Fits | Failed fits / extractions | Closed | MAE ± SD | IoU | Chamfer | F at 1% | Parameters | Train s |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in runs:
+            text.append(
+                f"| {r['model']} | {r['shapes']} | {r['runs']} | {r['failed']} / {r['mesh_failed']} | {r.get('closed', '—')} | "
+                f"{fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['f01'], 4)} | {fmt(r['parameters'], 0)} | {fmt(r['train_s'], 2)} |"
+            )
+        text.append("")
+        if name in PAIRS:
+            text.extend(
+                [
+                    "### Paired changes in raw MAE",
+                    "",
+                    "Differences are model minus reference. Lower values favor the model. The intervals use 5,000 paired bootstrap draws within face-count bands. Wins, ties and losses count seed-averaged designs.",
+                    "",
+                    "| Model | Reference | Pairs | Designs | Difference | 95% interval | W / T / L |",
+                    "|---|---|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for r in tables.get(name + "_paired", []):
+                if r["variant"] == "raw" and r["metric"] == "mae":
+                    text.append(
+                        f"| {r['model']} | {r['reference']} | {r['pairs']} | {r['shapes']} | {r['delta']:+.6f} | [{r['low']:+.6f}, {r['high']:+.6f}] | {r['wins']} / {r['ties']} / {r['losses']} |"
+                    )
+            text.append("")
+        if name == "replication" and tables.get("selection_summary"):
+            text.extend(
+                [
+                    "### Validation choice between two fitted models",
+                    "",
+                    "For each seed, keep the lower validation MAE of S1 or S2 and evaluate that checkpoint. Training time sums both fits. This exploratory rule is separate from the single-fit comparisons.",
+                    "",
+                    "| Designs | Chose S1 / S2 | Test MAE ± SD | IoU | Chamfer | Closed | Train s |",
+                    "|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for r in tables["selection_summary"]:
+                text.append(
+                    f"| {r['designs']} | {r['selected_s1']} / {r['selected_s2']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {r['closed']} / {r['decisions']} | {fmt(r['train_s'], 2)} |"
+                )
+            text.append("")
+        if name == "tuned_normal" and "normal_effect" in tables:
+            text.extend(
+                [
+                    "### Paired effect of normal supervision with retuning",
+                    "",
+                    "Differences are normal supervision minus distance supervision for the same model, design and seed.",
+                    "",
+                    "| Model | Matched fits | MAE difference | 95% interval | Wins |",
+                    "|---|---:|---:|---:|---:|",
+                ]
+            )
+            for r in tables["normal_effect"]:
+                if r["metric"] == "mae":
+                    text.append(
+                        f"| {r['model'].split('@')[0]} | {r['pairs']} | {r['delta']:+.6f} | [{r['low']:+.6f}, {r['high']:+.6f}] | {r['wins']} |"
+                    )
+            text.append("")
+    if "sensitivity" in tables:
+        text.extend(
+            [
+                "## Development sensitivity with the normal objective",
+                "",
+                "Every row uses the same five development files and three seeds. Differences use the refitted default for the same model, file and seed. Lower validation MAE is better. The zero-weight sampler returns unrelaxed farthest points.",
+                "",
+                "| Model | Factor | Setting | Validation MAE ± SD | Mean change | Wins / ties | Failed meshes |",
+                "|---|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["sensitivity"]:
+            setting = "—" if r["setting"] is None else str(r["setting"])
+            text.append(
+                f"| {r['model']} | {r['factor']} | {setting} | {r['val_mae']:.6f} ± {r['val_mae_sd']:.6f} | {r['delta']:+.6f} | {r['wins']} / {r['ties']} | {r['mesh_failures']} |"
+            )
+        text.append("")
+    if "tuning" in tables:
+        text.extend(
+            [
+                "## Development selection for the 30-design comparison",
+                "",
+                "All 48 cells use five development files and three seeds. The selected rate minimizes the mean validation MAE within its model and supervision arm.",
+                "",
+                "| Supervision | Model | Base rate | Validation MAE ± SD | Failed extractions | Selected |",
+                "|---|---|---:|---:|---:|---|",
+            ]
+        )
+        for r in tables["tuning"]:
+            text.append(
+                f"| {r['arm']} | {r['model']} | {r['lr']:.3f} | {r['val_mae']:.6f} ± {r['val_mae_sd']:.6f} | {r['mesh_failed']} | {'Yes' if r['selected'] else ''} |"
+            )
+        text.append("")
+    if "packed_export" in tables:
+        text.extend(
+            [
+                "## Packed L3 deployment",
+                "",
+                "Values and derivatives compare two ways to execute each of the same 150 L3 fits. The last two rows compare the packed path with the explicit finite kernel in FP64.",
+                "",
+                "| Comparison | Components | Mean absolute difference | Maximum | Outside tolerance |",
+                "|---|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["packed_export"]:
+            text.append(
+                f"| {r['comparison']} | {r['count']} | {r['mean']:.3g} | {r['maximum']:.3g} | {r['misses']} |"
+            )
+        text.append("")
+    if "centers_export_summary" in tables:
+        text.extend(
+            [
+                "## Landmark deployment on the final 20 designs",
+                "",
+                "Displacement is the mean Euclidean distance from the original Sobol locations. Occupancy counts compare the packed and reference predictions on the same uniform probes.",
+                "",
+                "| Packed field | Anchors | Feature rows | Fits | Hot state (B) | MAE | Displacement | Occupancy changes |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["centers_export_summary"]:
+            text.append(
+                f"| {r['model']} | {r['k']} | {r['rank']} | {r['fits']} | {r['hot_bytes']} | {fmt(r['packed_mae'])} | {fmt(r['mean_displacement'])} | {r['volume_flips']} |"
+            )
+        text.append("")
+    if "fitted" in tables:
+        text.extend(
+            [
+                "## Timing trained fields on the same test coordinates",
+                "",
+                "Each entry is the median across 20 designs for a seed-0 checkpoint. Speedup is the median of paired S3 latency divided by packed latency at the same anchor count. The last column counts designs with lower latency than S3.",
+                "",
+                "| Field | Batch | Gradient | Preparation (µs) | Median (µs) | P95 (µs) | M points/s | Speedup | Faster |",
+                "|---|---:|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["fitted"]:
+            text.append(
+                f"| {r['model']} | {r['batch']} | {'Yes' if r['gradient'] else 'No'} | {r['build_s'] * 1e6:.1f} | {r['median_s'] * 1e6:.1f} | {r['p95_s'] * 1e6:.1f} | {r['points_s'] / 1e6:.3f} | {fmt(r['paired_speedup'], 2)} | {fmt(r['faster'], 0)} |"
+            )
+        text.append("")
+    if "box_grid" in tables:
+        text.extend(
+            [
+                "## Padded grid on all primary fits",
+                "",
+                "This exploratory extraction uses the box bound with the same number of samples, changing the spacing along each axis. The field scores are identical to those of the box projection.",
+                "",
+                "| Model | Fits | Failed | Closed | Chamfer | F at 1% | Oriented normals |",
+                "|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["box_grid"]:
+            text.append(
+                f"| {r['model']} | {r['runs']} | {r['failed']} | {r['closed']} | {fmt(r['chamfer'])} | {fmt(r['f01'], 4)} | {fmt(r['oriented'], 4)} |"
+            )
+        text.append("")
+    if "higher_k" in tables:
+        text.extend(
+            [
+                "## Larger expert sets on the same ten designs",
+                "",
+                "The suffix gives the number of anchors. The 64-anchor rows reuse the primary fits. Hot state counts the tensors required by each packed or cached query.",
+                "",
+                "| Model | Fits | MAE ± SD | IoU | Chamfer | Train s | Full state (B) | Hot state (B) |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["higher_k"]:
+            text.append(
+                f"| {r['model']} | {r['runs']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['train_s'], 2)} | {fmt(r['state_bytes'], 0)} | {fmt(r['packed_bytes'] or r['export_bytes'], 0)} |"
+            )
+        text.append("")
+    if "rank_budget" in tables:
+        text.extend(
+            [
+                "## Larger feature maps at 512 anchors",
+                "",
+                "Here the suffix after L3 is the feature rank. S1 uses exact softmax. Each row has the same ten designs and three seeds. Each new rank has its own training runs. The separate timing study repeats the S1 reference alongside each rank.",
+                "",
+                "| Model | Fits | MAE ± SD | IoU | Chamfer | Train s | Hot state (B) |",
+                "|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in tables["rank_budget"]:
+            text.append(
+                f"| {r['model']} | {r['runs']} | {fmt(r['mae'])} ± {fmt(r['mae_sd'])} | {fmt(r['iou'], 4)} | {fmt(r['chamfer'])} | {fmt(r['train_s'], 2)} | {fmt(r['packed_bytes'] or r['export_bytes'], 0)} |"
+            )
+        text.append("")
+    for key, label in (
+        ("resolution", "Surface resolution on the ten primary designs"),
+        (
+            "normal_resolution",
+            "Surface resolution on the 30 normal-supervision designs",
+        ),
+        ("centers_resolution", "Surface resolution on the 20 landmark designs"),
+    ):
+        if key not in tables:
             continue
         text.extend(
             [
                 "## " + label,
                 "",
-                "| Model | Shapes | Runs | Failed runs / meshes | MAE ± SD | IoU | Chamfer | F at 1% | Parameters | Seconds | Query µs |",
-                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+                "| Model | Field | Grid | Samples per surface | Fits | Failed | Closed | Chamfer | F at 1% |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
-        for r in summary(runs):
-
-            def fmt(key, row=r):
-                return f"{row[key]:.5f}" if row.get(key) is not None else "NA"
-
+        for r in tables[key]:
             text.append(
-                f"| {r['model']} | {r['shapes']} | {r['runs']} | {r['failed']} / {r['mesh_failed']} | {fmt('mae')} ± {fmt('mae_sd')} | {fmt('iou')} | {fmt('chamfer')} | {fmt('f01')} | {fmt('parameters').split('.')[0]} | {fmt('train_s')} | {fmt('latency_us')} |"
+                f"| {r['model']} | {r['variant']} | {r['resolution']}³ | {r['samples']} | {r['runs']} | {r['failed']} | {r['closed']} | {fmt(r['chamfer'])} | {fmt(r['f01'], 4)} |"
             )
         text.append("")
-    ablation = read(root, "ablation").get("runs", [])
     if ablation:
-        text.extend(
-            [
-                "## Development ablations",
-                "",
-                "| Run | Validation MAE | Chamfer | Train seconds |",
-                "|---|---:|---:|---:|",
-            ]
-        )
+        text += [
+            "## Archive · development ablations",
+            "",
+            "| Run | Validation MAE | Chamfer | Train s |",
+            "|---|---:|---:|---:|",
+        ]
         for r in ablation:
-            if r["status"] == "complete":
-                text.append(
-                    f"| {r['key']} | {r['mae']:.5f} | {r.get('chamfer', 'NA')} | {r['train_s']:.2f} |"
-                )
-            else:
-                text.append(f"| {r['key']} | {r['status']} | NA | NA |")
-    (output / "tables.md").write_text("\n".join(text) + "\n")
-    pilot = read(root, "cost").get("runs", [])
-    if pilot:
-        seconds = {
-            r["model"]: r["train_s"] / r["steps"]
-            for r in pilot
-            if r["status"] == "complete"
-        }
-        plan = dict(
-            hardware=read(root, "cpu_benchmark").get("environment"),
-            max_total_gpu_hours=None,
-            pilot_shape="37322",
-            seconds_per_step_including_validation=seconds,
-            fixed_steps=read(root, "reduced").get("config", {}).get("steps"),
-            cohorts={"thingi10k": "reduced", "shapenet": "main"},
-            blocked_datasets=read(root, "main").get("blocked", []),
-            assumptions="The cost probe used eight steps with one validation under concurrent load. The course comparison uses equal fixed-step budgets.",
-            status={
-                name: dict(
-                    total=len(rows),
-                    completed=sum(r["status"] == "complete" for r in rows),
-                    failed=sum(r["status"] == "failed" for r in rows),
-                    pending=sum(r["status"] == "pending" for r in rows),
-                )
-                for name in [
-                    "development",
-                    "cost",
-                    "reduced",
-                    "timed",
-                    "ablation",
-                    "smoke",
-                    "main",
-                    "converged_dev",
-                    "converged",
-                    "converged_multi",
-                ]
-                if (rows := read(root, name).get("runs"))
-            },
-            shapenet="See main.json for admitted shapes and access status.",
-        )
-        save_json(root / "run_plan.json", plan)
+            text.append(
+                f"| {r['key']} | {fmt(r.get('mae')) if r['status'] == 'complete' else r['status']} | {fmt(r.get('chamfer'))} | {fmt(r.get('train_s'), 2)} |"
+            )
+    (output / "tables.md").write_text(
+        "\n".join(text).rstrip() + "\n", encoding="utf-8", newline="\n"
+    )

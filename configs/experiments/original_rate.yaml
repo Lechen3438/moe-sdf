@@ -1,0 +1,4 @@
+# Isolate the rate change before adding normal supervision.
+extends: converged_multi
+models: [S3, L4]
+lr: 0.008

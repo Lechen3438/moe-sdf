@@ -1,8 +1,286 @@
 {
-  "command": "pytest -q",
-  "result": "16 passed, 50 warnings in 3.66s",
-  "warnings": "scikit-image Marching Cubes uses a NumPy shape assignment deprecated in NumPy 2.5.",
-  "lint": "ruff check --isolated --select F,E9,I src scripts tests passed",
-  "smoke": "18 completed runs. Sphere and box regular fields beat training-median controls.",
-  "language_review": "English project sources, config, docs, results and authored figure labels. Original course materials and Chinese task inputs excluded."
+  "environment": "macOS arm64, Apple M4 Pro, Python 3.12.8. Unpacked code archive, pinned virtual environment and a fresh editable install.",
+  "dependencies": "Pinned requirements installed. pip check found no broken requirements.",
+  "tests": {
+    "command": "python -m pytest -q",
+    "counts": "114 passed, 54 warnings in 4.56s",
+    "warnings": "scikit-image Marching Cubes assigns array shapes in a way that NumPy 2.5 deprecates."
+  },
+  "lint": "ruff check --isolated --select F,E9,I src scripts tests",
+  "dry_run": {
+    "jobs": 1800,
+    "main_result_preserved": true
+  },
+  "synthetic": {
+    "command": "moe-sdf smoke --device cpu",
+    "completed": 18,
+    "extraction_failures": 0,
+    "protected_files": [
+      "results/main.json",
+      "reports/tables.md"
+    ],
+    "regular_fields": [
+      {
+        "id": "sphere",
+        "mae": 0.006415337789803743,
+        "constant": 0.0673193633556366,
+        "closed": true
+      },
+      {
+        "id": "box",
+        "mae": 0.02175227925181389,
+        "constant": 0.0477522648870945,
+        "closed": false
+      }
+    ]
+  },
+  "resume": "The interrupted L3 test matched the uninterrupted weights, draw generator state, scheduler, best validation MAE and step exactly.",
+  "replay": {
+    "key": "thingi10k_confirm-311329-L3-0",
+    "selected": 1000,
+    "published_step": 1000,
+    "absolute_differences": {
+      "mae": 0.0,
+      "rmse": 0.0,
+      "iou": 0.0,
+      "sign": 0.0,
+      "near_mae": 0.0,
+      "far_mae": 0.0
+    },
+    "reproduced": {
+      "mae": 0.0059721507132053375,
+      "rmse": 0.00942935049533844,
+      "iou": 0.9420849420849421,
+      "sign": 0.9985,
+      "near_mae": 0.004770899657160044,
+      "far_mae": 0.007390859071165323
+    },
+    "published": {
+      "mae": 0.0059721507132053375,
+      "rmse": 0.00942935049533844,
+      "iou": 0.9420849420849421,
+      "sign": 0.9985,
+      "near_mae": 0.004770899657160044,
+      "far_mae": 0.007390859071165323
+    },
+    "closed": true,
+    "mesh_failure": null,
+    "reevaluation_matched": true,
+    "command": "python scripts/replay_fit.py --strict",
+    "export_checks": [
+      {
+        "resolution": 128,
+        "mode": "raw",
+        "triangles": 27732,
+        "closed": true
+      },
+      {
+        "resolution": 64,
+        "mode": "box_grid",
+        "triangles": 37560,
+        "closed": true
+      }
+    ]
+  },
+  "numerical_audit": {
+    "cells": 1125,
+    "queries_per_cell": 512,
+    "gradient_components": 1728000,
+    "fp32_components_outside_tolerance": 1,
+    "tolerance": {
+      "atol": 1e-05,
+      "rtol": 0.0001
+    },
+    "absolute_max": {
+      "cache_max": 1.1920928955078125e-06,
+      "cache_grad_max": 2.1457672119140625e-05,
+      "fp64_value_max": 3.3306690738754696e-15,
+      "fp64_grad_max": 1.0658141036401503e-13
+    },
+    "invalid_or_clamped": 0,
+    "against_direct_fp64": {
+      "direct_misses_vs_fp64": 8,
+      "cache_misses_vs_fp64": 9
+    }
+  },
+  "formatting": "ruff format --check src scripts tests",
+  "outputs_checked": {
+    "scope": "All files in manifests, configs, results, reports and the numerical example, excluding the separate generated dry-run plan.",
+    "file_count": 212,
+    "unchanged_after": [
+      "dry run",
+      "CPU smoke",
+      "evidence verification",
+      "offline summary rebuild",
+      "independent fit replays",
+      "standalone exports"
+    ]
+  },
+  "strict_replays": [
+    {
+      "key": "thingi10k_centers-1716284-L4-0-k-512",
+      "selected": 1000,
+      "published_step": 1000,
+      "absolute_differences": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "iou": 0.0,
+        "sign": 0.0,
+        "near_mae": 0.0,
+        "far_mae": 0.0
+      },
+      "reproduced": {
+        "mae": 0.000963954662438482,
+        "rmse": 0.0017711565596982837,
+        "iou": 0.9746835443037974,
+        "sign": 0.9999,
+        "near_mae": 0.0005403474206104875,
+        "far_mae": 0.0014836882473900914
+      },
+      "published": {
+        "mae": 0.000963954662438482,
+        "rmse": 0.0017711565596982837,
+        "iou": 0.9746835443037974,
+        "sign": 0.9999,
+        "near_mae": 0.0005403474206104875,
+        "far_mae": 0.0014836882473900914
+      },
+      "closed": true,
+      "mesh_failure": null,
+      "study": "centers"
+    },
+    {
+      "key": "thingi10k_confirm-113342-S3-0",
+      "selected": 1000,
+      "published_step": 1000,
+      "absolute_differences": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "iou": 0.0,
+        "sign": 0.0,
+        "near_mae": 0.0,
+        "far_mae": 0.0
+      },
+      "reproduced": {
+        "mae": 0.009317893534898758,
+        "rmse": 0.01332424022257328,
+        "iou": 0.30303030303030304,
+        "sign": 0.9977,
+        "near_mae": 0.007738160435110331,
+        "far_mae": 0.011814892292022705
+      },
+      "published": {
+        "mae": 0.009317893534898758,
+        "rmse": 0.01332424022257328,
+        "iou": 0.30303030303030304,
+        "sign": 0.9977,
+        "near_mae": 0.007738160435110331,
+        "far_mae": 0.011814892292022705
+      },
+      "closed": true,
+      "mesh_failure": null,
+      "study": "controls"
+    },
+    {
+      "key": "thingi10k_confirm-311329-L3-0",
+      "selected": 1000,
+      "published_step": 1000,
+      "absolute_differences": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "iou": 0.0,
+        "sign": 0.0,
+        "near_mae": 0.0,
+        "far_mae": 0.0
+      },
+      "reproduced": {
+        "mae": 0.0059721507132053375,
+        "rmse": 0.00942935049533844,
+        "iou": 0.9420849420849421,
+        "sign": 0.9985,
+        "near_mae": 0.004770899657160044,
+        "far_mae": 0.007390859071165323
+      },
+      "published": {
+        "mae": 0.0059721507132053375,
+        "rmse": 0.00942935049533844,
+        "iou": 0.9420849420849421,
+        "sign": 0.9985,
+        "near_mae": 0.004770899657160044,
+        "far_mae": 0.007390859071165323
+      },
+      "closed": true,
+      "mesh_failure": null,
+      "study": "main"
+    },
+    {
+      "key": "thingi10k_normals-90279-S3-0",
+      "selected": 1000,
+      "published_step": 1000,
+      "absolute_differences": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "iou": 0.0,
+        "sign": 0.0,
+        "near_mae": 0.0,
+        "far_mae": 0.0
+      },
+      "reproduced": {
+        "mae": 0.004419107921421528,
+        "rmse": 0.0064417351968586445,
+        "iou": 0.9556574923547401,
+        "sign": 0.99855,
+        "near_mae": 0.0035819660406559706,
+        "far_mae": 0.005442074500024319
+      },
+      "published": {
+        "mae": 0.004419107921421528,
+        "rmse": 0.0064417351968586445,
+        "iou": 0.9556574923547401,
+        "sign": 0.99855,
+        "near_mae": 0.0035819660406559706,
+        "far_mae": 0.005442074500024319
+      },
+      "closed": true,
+      "mesh_failure": null,
+      "study": "tuned_normal"
+    }
+  ],
+  "portable_example": {
+    "scope": "Numerical example in the companion code archive. The repository contains its generator and a standalone NumPy check.",
+    "command": "python src/moe_sdf/portable.py output/portable/gear.npz",
+    "sha256": "d1d8f2ce2a4c031d666c6402e29dfb3098d36c8a5556841d9a12627404385c94",
+    "ledger": "results/centers.json",
+    "shape_id": "1146169",
+    "seed": 0,
+    "held_out": 20000,
+    "fields": [
+      "B0",
+      "S3@512",
+      "L3P@512",
+      "L4P@512"
+    ],
+    "tolerance": 1e-06,
+    "metrics": [
+      "mae",
+      "rmse"
+    ],
+    "verification": [
+      "Thingi10K file 1146169, seed 0, 20,000 held-out points",
+      "Field    Bytes     Test MAE       RMSE     MAE gap",
+      "B0      113668    0.0102470  0.0176757   9.3e-10",
+      "S3      191808    0.0037726  0.0063892   1.2e-09",
+      "L3       79168    0.0090623  0.0145192   0.0e+00",
+      "L4       79168    0.0078652  0.0133375   9.3e-10"
+    ]
+  },
+  "study_verification": {
+    "program": "python scripts/check_results.py",
+    "result": "All requested evidence checks passed.",
+    "training_runs": 5475,
+    "extraction_checks": 3050,
+    "timings": 928,
+    "source_versions": "results/source_versions.json",
+    "development_replay": "See development_replay in source_versions.json for an independent check of 105 fits."
+  }
 }

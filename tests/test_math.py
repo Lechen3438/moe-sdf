@@ -3,7 +3,7 @@ import pytest
 import torch
 import trimesh
 
-from moe_sdf.attention import make_omega
+from moe_sdf.attention import FrozenField, FrozenSoftmax, PackedKernel, make_omega
 from moe_sdf.config import config
 from moe_sdf.data import normalize, oracle, surface
 from moe_sdf.evaluation import extract
@@ -121,7 +121,7 @@ def test_sampler(method):
         sample(p, n, 25, method, 4)
 
 
-@pytest.mark.parametrize("mid", ["L0", "L1"])
+@pytest.mark.parametrize("mid", ["L0", "L1", "L1O", "L2I", "L2", "L3"])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
 def test_kernel(mid, dtype):
     m, x = example(mid)
@@ -134,8 +134,9 @@ def test_kernel(mid, dtype):
         torch.testing.assert_close(v, w, atol=tol[0], rtol=tol[1])
 
 
-def test_gradients_and_cache(tmp_path):
-    m, x = example()
+@pytest.mark.parametrize("mid", ["L1", "L3"])
+def test_gradients_and_cache(tmp_path, mid):
+    m, x = example(mid)
     assert torch.autograd.gradcheck(m, (x.requires_grad_(),))
     m(x).sum().backward()
     for p in [m.keys, m.u, m.rho, *m.query.parameters(), *m.basis.parameters()]:
@@ -171,8 +172,40 @@ def test_gradients_and_cache(tmp_path):
     with CheckShapes():
         z = x.float()
         gradient(hot(z), z)
+        fast = PackedKernel(m)
+        gradient(fast(z), z)
     with pytest.raises(ValueError):
         example("B1")[0].build_cache()
+
+
+@pytest.mark.parametrize("mid", ["L0", "L1", "L1O", "L2", "L2I", "L3", "L4"])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_packed_kernel_preserves_finite_map(mid, dtype, tmp_path):
+    sizes = []
+    for k in (7, 19, 29):
+        m, x = example(mid, k=k)
+        m = m.to(dtype).eval().requires_grad_(False)
+        m.tau = 1.25
+        x = x.to(dtype).requires_grad_()
+        reference = FrozenField(m)
+        hot = PackedKernel(m)
+        assert hot.fingerprint == reference.fingerprint
+        sizes.append(sum(t.nbytes for t in hot.state_dict().values()))
+        explicit = m(x, path="explicit_kernel")
+        approx = hot(x)
+        tol = (1e-9, 1e-7) if dtype == torch.float64 else (1e-5, 1e-4)
+        torch.testing.assert_close(explicit, approx, atol=tol[0], rtol=tol[1])
+        torch.testing.assert_close(
+            gradient(explicit, x), gradient(approx, x), atol=tol[0], rtol=tol[1]
+        )
+        path = tmp_path / "packed.pt"
+        torch.save(hot, path)
+        original = approx.detach()
+        m.u.add_(1)
+        assert hot.fingerprint != PackedKernel(m).fingerprint
+        torch.testing.assert_close(torch.load(path, weights_only=False)(x), original)
+        torch.testing.assert_close(hot(x), original)
+    assert len(set(sizes)) == 1
 
 
 def test_per_expert_gate_identity_and_export(tmp_path):
@@ -312,3 +345,114 @@ def test_winding_number_multi_body_track():
     ) / scale
     sdf = oracle(admitted, pts, "multi").ravel()
     assert sdf[0] < -0.1 and sdf[1] < -0.05 and sdf[2] > 0.05
+
+
+@pytest.mark.parametrize("mid", ["S0", "S1", "S2"])
+@pytest.mark.parametrize("tangent", [False, True])
+def test_packed_reference_matches_direct_values_and_derivatives(mid, tangent):
+    m, x = example(mid)
+    m.tau = 0.7
+    m.tangent = tangent
+    m.eval().requires_grad_(False)
+    ref = FrozenSoftmax(m)
+    x.requires_grad_()
+    a, b = m(x), ref(x)
+    torch.testing.assert_close(a, b, atol=1e-10, rtol=1e-8)
+    torch.testing.assert_close(gradient(a, x), gradient(b, x), atol=1e-10, rtol=1e-8)
+    original = ref(x)
+    m.keys.zero_()
+    m.u.zero_()
+    torch.testing.assert_close(original, ref(x))
+
+
+@pytest.mark.parametrize("mid", ["L3", "L4"])
+def test_landmark_integral_matches_direct_finite_sum(mid):
+    # Construct the original, unshifted features independently. No offsets,
+    # query-factor cancellation or cached reductions enter the reference.
+    m, x = example(mid)
+    m.tau = 0.61
+    x.requires_grad_()
+    w, centers = m.omega[:, :-3], m.omega[:, -3:]
+    assert (centers.abs() > 0.9).any()
+    inverse_density = (((centers.abs() - 0.9).relu() / 0.1).sum(1)).exp()
+    if mid == "L4":
+        with torch.no_grad():
+            m.centers.mul_(0.85)
+        centers = m.centers
+
+    def features(content, position):
+        v = content / m.tau**0.5
+        return (
+            v @ w.T
+            - v.square().sum(-1, keepdim=True) / 2
+            - (position[:, None] - centers).square().sum(-1) / m.ell.square()
+        ).exp()
+
+    query = features(m.query(x), x)
+    keys = features(m.keys, m.p)
+    pair = (query * inverse_density) @ keys.T
+    weights = pair / pair.sum(1, keepdim=True)
+    expert = m.basis(x) @ m.u.T + ((x[:, None] - m.p) * m.n).sum(-1)
+    ref = (weights * expert).sum(1, keepdim=True)
+    actual, aux = m(x, True, "explicit_kernel")
+    out, meta = m(x, True)
+    torch.testing.assert_close(aux["weights"], weights, atol=1e-10, rtol=1e-8)
+    torch.testing.assert_close(actual, ref, atol=1e-10, rtol=1e-8)
+    torch.testing.assert_close(out, ref, atol=1e-10, rtol=1e-8)
+    assert meta["denominator"].min() >= 1.0
+    variables = (x, m.rho, m.u, m.keys)
+    if mid == "L4":
+        variables += (m.centers,)
+    for a, b in zip(
+        torch.autograd.grad(ref.sum(), variables),
+        torch.autograd.grad(out.sum(), variables),
+    ):
+        torch.testing.assert_close(a, b, atol=1e-9, rtol=1e-7)
+
+
+def test_moving_centers_receive_gradients_and_survive_both_exports():
+    fixed, x = example("L3")
+    learned, _ = example("L4")
+    x.requires_grad_()
+    torch.testing.assert_close(learned(x), fixed(x), atol=0, rtol=0)
+    before = learned.omega.clone()
+    learned(x).sum().backward()
+    grad = learned.centers.grad
+    assert torch.isfinite(grad).all() and grad.norm() > 0
+    learned.eval().requires_grad_(False)
+    old = FrozenField(learned)
+    first = learned(x)
+    learned.centers.sub_(0.06 * grad.sign())
+    torch.testing.assert_close(learned.omega, before)
+    updated = learned(x)
+    assert not torch.allclose(updated, first)
+    torch.testing.assert_close(old(x), first)
+    for snapshot in (FrozenField(learned), PackedKernel(learned)):
+        assert snapshot.fingerprint != old.fingerprint
+        torch.testing.assert_close(snapshot(x), updated, atol=1e-9, rtol=1e-7)
+        torch.testing.assert_close(
+            gradient(snapshot(x), x), gradient(learned(x), x), atol=1e-9, rtol=1e-7
+        )
+
+
+def test_landmarks_determinism_fixed_size_and_bandwidth():
+    a = make_omega(64, 15, 10, "landmark")
+    torch.testing.assert_close(a, make_omega(64, 15, 10, "landmark"))
+    assert not torch.equal(a, make_omega(64, 15, 11, "landmark"))
+    sizes = []
+    for k in (1, 7, 73, 257):
+        m, x = example("L3", k)
+        m.eval().requires_grad_(False)
+        m.rho.fill_(-10)
+        hot = FrozenField(m)
+        observed = hot(x)
+        assert torch.isfinite(observed).all()
+        torch.testing.assert_close(observed, m(x, path="explicit_kernel"))
+        sizes.append(sum(t.nbytes for t in hot.state_dict().values()))
+        m.rho.add_(11.5)
+        assert FrozenField(m).fingerprint != hot.fingerprint
+        torch.testing.assert_close(hot(x), observed)
+    assert len(set(sizes)) == 1
+    c = config("configs/experiments/main.yaml")
+    with pytest.raises(ValueError, match="shared Gaussian"):
+        make(dict(c, model="L3", gate_mode="adaptive"), m.p, m.n)

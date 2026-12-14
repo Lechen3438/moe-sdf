@@ -1,7 +1,12 @@
 /.venv/
+/venv/
 /data/
 /runs/
 /output/
+/reports/*.pdf
+/reports/*.tex
+/reports/final_report.*
+/results/*.plan.json
 *.zh-CN.md
 __pycache__/
 *.egg-info/

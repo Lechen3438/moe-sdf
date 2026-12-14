@@ -1,0 +1,7 @@
+# Additional capacity at K=512. Reuse the R=128 fit and exact control from higher_k.
+extends: subset
+models: [L3]
+k: 512
+rank: 256
+sweep:
+  L3: {rank: [512]}

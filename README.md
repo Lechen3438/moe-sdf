@@ -1,79 +1,256 @@
-# Mixture-of-Experts Signed Distance Fields
+# Local experts for signed distance fields
 
-A reproducible PyTorch study for Data Mining, Problem 2. The task is to compress a known surface into a signed field. Each object gets its own model. The repository contains running code, measurements and a [research report](reports/final_report.md).
+**Data Mining · Problem 2** asks how well a mixture of local experts can represent a known surface. We fit a separate signed distance field to each object and measure its error at held-out coordinates.
 
-**Study status.** In addition to the initial 300-step reduced Thingi10K baseline (ten held-out objects, ten configurations, three seeds), the repository includes a converged 1,000-step study (`converged.yaml` across 12 configurations and `converged_multi.yaml` across 210 three-seed runs) evaluating adaptive per-expert Gaussian distance modulation (`D1`, `S2`, `L2`), Cauchy gate controls (`DC`), centroidal medoid geometry-aware sampling (`P1`) and orthogonal random features (`L2`), plus an audited fast-winding-number admission track (`--allow-winding`) for multi-part ShapeNet assemblies. The remaining ShapeNet evaluation requires authorized data access. [Run ledger](results/run_plan.json) · [Measured tables](reports/tables.md) · [Limitations](docs/limitations.md)
+[Measured tables](reports/tables.md) · [Model definitions](docs/method.md) · [Experiment guide](docs/experiments.md) · [Run ledger](results/run_plan.json) · [Limitations](docs/limitations.md)
 
-![Quality and cost across fields](reports/figures/tradeoffs.png)
+## How much do local experts improve on a regular network?
 
-## Reproduce the CPU checks
+Our baseline **B0** is a coordinate MLP. The exact model **S3** blends local tangent planes with learned corrections. Each surface anchor learns how far its prediction should reach. Both methods use 1,000 optimizer updates per fit. Lower mean absolute distance error (MAE) is better.
 
-Run in the repository root. Python 3.12.8 on Apple silicon was used for the published measurements. The lock records that environment. The editable install resolves platform-specific dependencies on other systems.
+| Evaluation | Designs | Baseline B0 | Local experts S3 | MAE reduction |
+|---|---:|---:|---:|---:|
+| Primary study, 64 anchors | 50 | 0.01025 | 0.00848 | **17.2%** |
+| Matched normal supervision and tuning, 64 anchors | 30 | 0.00604 | 0.00453 | **24.9%** |
+| Larger model with normal supervision, 512 anchors | 20 | 0.00573 | 0.00241 | **58.0%** |
+
+Each row compares methods on the same designs and three matched seeds. The rows cover separate cohorts. Percentages use unrounded scores. In the 30-design comparison, both methods had access to the same normal targets and learning-rate search. S3 improved on B0 on 26 of those 30 designs.
+
+The 512-anchor model costs more per update. With five seconds to fit each of ten designs, B0 had lower MAE. The compact model **L4** uses 128 learned spatial features and requires 79,168 packed bytes at 512 anchors, compared with 191,808 for S3.
+
+[Primary study](results/main_summary.csv) · [S3 controls](results/controls_summary.csv) · [Normal supervision](docs/normal_control.md) · [Accuracy and storage](docs/landmarks.md) · [Matched reconstructions](reports/figures/example_centers.png)
+
+The [supplementary version comparison](docs/comparison.md) traces changes to initialization, training and anchor count using the earlier release as a separate reference.
+
+## Start here
+
+Run commands from the repository root. The measured environment used Python 3.12.8 on Apple silicon. The pinned dependencies target that environment. On other platforms, use a compatible PyTorch build and the editable install with development extras. In Windows PowerShell, use `python -m venv venv` and `.\venv\Scripts\Activate.ps1` for the first two commands.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv venv
+source venv/bin/activate
 python -m pip install -r requirements.lock
 python -m pip install -e '.[dev]'
 moe-sdf doctor
-pytest -q
+python -m pytest -q
+```
+
+### Verify the published evidence without training
+
+```bash
+python scripts/check_results.py
+python scripts/check_sources.py
+moe-sdf summarize
+```
+
+The checker verifies the cohorts, source hashes, budgets, seed pairing, selected validation checkpoints, extraction records, numerical consistency and timing ratios. It recalculates summary metrics and bootstrap intervals. The summarizer builds CSVs, [measured tables](reports/tables.md) and statistical figures from the included JSON. Only the qualitative panels require local mesh files and checkpoints.
+
+### Run the final models on one object
+
+These commands download a verified mesh, regenerate its distance labels, fit one field at a time and compare six held-out scores and the selected checkpoint step against the public record. The two commands use the same design, training seed and 512 surface anchors.
+
+```bash
+python scripts/replay_fit.py --study centers --model S3 --shape-id 1716284 --k 512
+python scripts/replay_fit.py --study centers --model L4 --shape-id 1716284 --k 512
+```
+
+The outputs stay under `output/replay/centers/`. Use [the paired example](docs/comparison.md#reproduce-a-pair) to compare the earlier and final training settings on an original test file.
+
+### Check a trained example with NumPy
+
+The Git checkout excludes trained weights. With the project installed, the following command downloads the gear mesh, prepares its queries once and rebuilds B0, S3, L3 and L4. It checks the selected steps and requires MAE and RMSE agreement within 0.000001. Floating-point differences on other platforms may prevent a strict match. Omit `--refit` to export from existing local landmark runs. Use a fresh output filename.
+
+```bash
+python scripts/export_portable.py --refit output/portable/rebuilt.npz
+python src/moe_sdf/portable.py output/portable/rebuilt.npz
+```
+
+The separate companion archive also includes `output/portable/gear.npz`. It contains a single shared test split and the four frozen fields in the gear example, file 1146169. From the unpacked project root, run the following command in a Python environment with NumPy. It works offline without PyTorch or a package installation.
+
+```bash
+python src/moe_sdf/portable.py output/portable/gear.npz
+```
+
+The [standalone evaluator](src/moe_sdf/portable.py) reads numeric arrays with pickling disabled and checks all four MAEs and RMSEs against [the seed-0 ledger](results/centers.json). The expert fields have 512 training anchors, and the two landmark fields retain 128 feature rows.
+
+### Replay the primary study
+
+```bash
+python scripts/replay_fit.py
+```
+
+This command retrieves one pinned mesh with `curl`, verifies its SHA-256, regenerates the labels, fits L3 on file 311329 with seed 0, then compares six test metrics and the selected checkpoint step with the public record. Its artifacts stay under `output/replay/thingi10k_confirm-311329-L3-0/`. To choose another primary job, pass `--shape-id`, `--model` and `--seed`. Add `--strict` on equivalent hardware to require absolute metric differences of at most 0.000001 and the same selected step.
+
+To reproduce the comparison of initial scales with the same geometry and draws, run these two commands.
+
+```bash
+python scripts/replay_fit.py --model S2 --shape-id 113342
+python scripts/replay_fit.py --study controls --model S3 --shape-id 113342
+```
+
+### Run the synthetic checks
+
+```bash
 moe-sdf smoke --device cpu
 ```
 
-The normal install without dev extras supports synthetic shapes. Mesh supervision requires libigl. The smoke command fits a sphere and a box, selects checkpoints by validation error, extracts meshes, verifies the regular models against training medians and summarizes results. Local artifacts live under runs. The open plane is tested analytically. [Test record](results/verification.json)
+This fits a sphere and a box, scores validation-selected models and extracts meshes. It checks that both regular fields improve on the training-median predictor. The open planar patch is covered by a mathematical test. Checkpoints and results stay under `output/smoke/`, including `tables.md`. The published metrics are untouched. [Verification record](results/verification.json)
 
-## Prepare the two datasets
+## Study design
+
+The primary study covers **50 distinct Thingi10K designs, 12 model variants and three training seeds**. Each fit has 1,000 optimizer updates. The same ten-design subset supports additional conditional experts, higher anchor counts, equal-time training and high-resolution extraction. The original experiments remain available as historical comparisons. [Why the split changed](docs/data_protocol.md#data-source-and-design-audit)
+
+A [follow-up study](docs/followup.md) tests the initialization of local scales, then checks it on **20 more designs**. A [supervision experiment](docs/normal_control.md) on **30 further designs** gives each method the same learning-rate search and access to surface normals during training. The [landmark study](docs/landmarks.md) adds **20 independent designs** and compares fixed and learned feature locations at two anchor budgets. The four groups contain **120 distinct designs**. Each design requires its own fit. Results are reported separately for each group.
+
+<details>
+<summary>Detailed findings and figures</summary>
+
+![Raw signed distance error, volume IoU and mesh closure for each model, with optional box bounds](reports/figures/quality.png)
+
+- **Local geometry helps.** With 64 anchors and identical training draws, learning one common distance scale (S1) reduced mean test MAE from 0.01025 for the regular MLP (B0) to 0.00879. Attention on anchors more than 0.5 units away fell from 80.5% without a gate to 17.6%. Removing the tangent plane raised MAE to 0.01133. [Paired comparisons](results/controls_paired.csv)
+- **Equal initial scales are a useful default.** S3 learns one scale per anchor, all starting at 0.2. Its MAE was 0.00848 on the first 50 designs and 0.00924 on the next 20. It beat the shared scale on 41 of 50 and 17 of 20 designs. Its smaller lead over the spacing-based initialization on the 20-design replication remains uncertain. [Replication intervals](reports/figures/replication.png) · [Initialization example](reports/figures/example_initialization.png)
+- **Supervision matters.** In the separate 30-design comparison, the regular model gained most from auxiliary normals. With the same normal targets and development tuning budget, S3 still reduced MAE from 0.00604 to 0.00453 and raised IoU from 0.809 to 0.870. S3 won on distance error for 26 of 30 designs. [Tuning and test data](reports/figures/normal_control.png) · [Paired differences](results/tuned_normal_paired.csv)
+- **Diverse anchors matter.** Farthest-point sampling lowered MAE by 6.8% relative to random sampling at the same K. Adding four rounds of weighted centroidal relaxation improved coverage with an uncertain extra MAE gain. [Placement](reports/figures/coverage.png) · [Coverage and cost](results/sampling.csv)
+- **Spatial landmarks allow a compact cache.** L3 reduced mean primary MAE by 12.4% relative to B0. Its packed rank-128 export uses 79,168 tensor bytes at every K. The exact shared-scale field needs only 60,736 bytes at 64 anchors but 189,760 at 512. A wider cache improves accuracy at an additional cost. [Inference](reports/figures/inference.png) · [Rank comparison](reports/figures/capacity.png)
+- **Moving the landmarks improves accuracy at fixed cache size.** At 512 anchors, L4 reduced MAE from 0.00449 to 0.00384 relative to the fixed-center cache, winning on all 20 new designs. S3 at 512 anchors was more accurate on every design, reaching 0.00241 against 0.00573 for B0. L4 uses 79,168 packed bytes compared with 191,808 for S3. [Paired differences](results/centers_paired.csv) · [Storage and accuracy](reports/figures/centers.png) · [Matched reconstructions](reports/figures/example_centers.png)
+- **At 128 query rows the two approaches are close.** Exact S3 with 128 anchors fits in 79,680 bytes. Its MAE of 0.00370 is slightly below L4 at 512 anchors. The paired interval for L4 minus S3 runs from −0.00011 to 0.00040. This additional comparison matches the number of rows used at inference. The two models have different training budgets and geometry. [Row control](results/row_budget_paired.csv) · [Fitted fields](reports/figures/deployment.png)
+- **The inference advantage depends on the anchor budget.** With 512 anchors and batches of 1,024 points, packed L4 gave median paired speedups of 1.72× for values and 1.81× for gradients over packed S3. At 64 anchors it was slower on most designs. Relative to S3 at 128 anchors, the 512-anchor cache's batch speed ratio was 1.00×. [Fitted timings](results/fitted_inference_summary.csv) · [Deployment trade-offs](results/deployment.csv)
+- **A short training budget changes the ranking.** With a nominal five seconds on ten of the landmark designs, B0 completed about 1,822 updates and had the lowest MAE (0.00377). S3 at 512 anchors averaged just 251 updates and reached 0.00581. L4 achieved 0.00470 and the highest volume IoU (0.877). This comparison covers one seed and excludes anchor preparation. [Elapsed-time comparison](results/clock_centers_summary.csv)
+- **Extraction can change the conclusion.** A 64³ cube missed the interior of one thin object after applying the known box bound. The same number of queries on a padded per-axis grid gave 1,800 closed meshes out of 1,800. A small hole still disappeared. [Thin-object example](reports/figures/thin_grid.png)
+
+</details>
+
+## Reproduce the study
+
+Use a fresh checkout for a full rerun. Real-data preparation requires libigl, included in the development extras. Training generates local artifacts and replaces the corresponding measured result files. A dry run only writes a separate plan. The version comparison reuses the original, archived scores from the repository.
 
 ```bash
 python scripts/fetch_thingi.py
-moe-sdf prepare --dataset thingi10k --data-root data/thingi10k --manifest manifests/thingi10k.json
-```
-
-The script uses curl to retrieve the official metadata and fifteen versioned NPZ files. For ShapeNet, obtain authorized [ShapeNetCore v2](https://huggingface.co/datasets/ShapeNet/ShapeNetCore) archives, then extract the five categories listed in the [selection protocol](docs/data_protocol.md).
-
-```bash
-python scripts/select_shapenet.py /path/to/ShapeNet
-moe-sdf prepare --dataset shapenet --data-root /path/to/ShapeNet --manifest manifests/shapenet.json
-moe-sdf train --config configs/experiments/pilot.yaml --dataset shapenet --model regular --shape-id SHAPE_ID --seed 0
-```
-
-Replace SHAPE_ID with an admitted ID. The selector refuses to overwrite an already frozen cohort. The input roles are **geometry_as_input** for the source surface and expert anchor context, **supervision_queries** for fitting, and **heldout_queries** for validation and final scoring. MoE models receive additional position and normal information. Scores measure per-object representation.
-
-## Repeat the measured study
-
-```bash
-moe-sdf run-matrix --config configs/experiments/development.yaml
-moe-sdf run-matrix --config configs/experiments/cost.yaml
-moe-sdf run-matrix --config configs/experiments/reduced.yaml
-moe-sdf run-matrix --config configs/experiments/timed.yaml
-moe-sdf run-matrix --config configs/experiments/ablation.yaml
-moe-sdf approximation --checkpoint runs/cost/thingi10k-37322-L1-0/best.pt
-moe-sdf benchmark --config configs/experiments/cpu_benchmark.yaml
-moe-sdf benchmark --config configs/experiments/large_batch.yaml
-moe-sdf summarize --results-root results --output reports
-```
-
-The summarizer regenerates CSV and Markdown tables, routing and cost plots, and field examples when local checkpoints are available. The research discussion records the published run. Aggregate JSON is collected from per-run metrics. Use a fresh clone for an independent rerun. Repeated matrix calls skip completed local configurations and resume partial runs. See the [experiment ledger](docs/experiments.md) for timing, sharding and model IDs.
-
-## ShapeNet replication and individual operations
-
-```bash
+python scripts/fetch_thingi.py --confirm
+python scripts/fetch_thingi.py --replication
+python scripts/fetch_thingi.py --normal-control
+python scripts/fetch_thingi.py --centers
+moe-sdf prepare --dataset thingi10k
+moe-sdf prepare --dataset thingi10k_confirm
+moe-sdf prepare --dataset thingi10k_replication
+moe-sdf prepare --dataset thingi10k_normals
+moe-sdf prepare --dataset thingi10k_centers
+python scripts/audit_designs.py
 moe-sdf run-matrix --config configs/experiments/main.yaml --dry-run
-moe-sdf run-matrix --config configs/experiments/pilot.yaml --device cuda
-moe-sdf run-matrix --config configs/experiments/main.yaml --device cuda
-moe-sdf benchmark --config configs/experiments/benchmark.yaml --device cuda
-moe-sdf evaluate --checkpoint runs/reduced/thingi10k-37620-L1-0/best.pt --split test
-moe-sdf export-mesh --checkpoint runs/reduced/thingi10k-37620-L1-0/best.pt --resolution 256 --output field.ply
 ```
 
-Use cpu on machines without CUDA. The main configuration runs the ShapeNet counterpart of the completed Thingi10K study. It inherits the same optimizer budget, seeds and model sizes from reduced.yaml. The course names both datasets and leaves the training duration to the project team. The [cost probe](results/cost.json) records eight steps at a larger batch size. A standalone train invocation accepts --resume. The complete training state is in last.pt. Linear models also produce inference.pt, a frozen query module with fixed-size state.
+The manifests contain the historical 15 files and four separate cohorts of 50, 20, 30 and 20 designs. Read the [selection and query protocol](docs/data_protocol.md) before changing them.
 
-## Code and collaboration
+For a single manually configured fit after preparation, run the following command. Add `--resume` to continue from a saved validation visit. The output is under `runs/manual/`.
 
-- [Models](src/moe_sdf/models.py) and [attention](src/moe_sdf/attention.py) implement the three field families, distance gate, exact references and export. See the [derivation](docs/method.md).
-- [Data](src/moe_sdf/data.py) and [sampling](src/moe_sdf/sampling.py) admit shapes, label queries and choose anchors.
-- [Training](src/moe_sdf/training.py), [evaluation](src/moe_sdf/evaluation.py), [benchmarking](src/moe_sdf/benchmark.py) and [reports](src/moe_sdf/report.py) implement the experiment lifecycle.
-- [Configuration](configs/default.yaml) defines shared values. Experiment files override them by name. [CLI](src/moe_sdf/cli.py) exposes each operation.
+```bash
+moe-sdf train --config configs/experiments/main.yaml --dataset thingi10k_confirm --model L3 --shape-id 311329 --seed 0
+```
 
-Anyone can fork the public repository, edit a branch and open a pull request. Direct pushes require collaborator access. Keep raw data, credentials, private identifying information, checkpoints and generated meshes out of commits.
+To regenerate the study from scratch, run the following experiments.
 
+```bash
+python scripts/run_shards.py kernel_dev --workers 4
+moe-sdf frozen-sweep
+python scripts/run_shards.py dev_scale --workers 4
+python scripts/run_shards.py main --workers 4
+python scripts/run_shards.py subset --workers 4 --parts 10
+python scripts/run_shards.py higher_k --workers 4
+python scripts/run_shards.py rank_budget --workers 4
+python scripts/run_shards.py controls --workers 4
+python scripts/run_shards.py replication --workers 4
+python scripts/run_shards.py tuning_distance --workers 4
+python scripts/run_shards.py tuning_normal --workers 4
+python scripts/run_shards.py rates_distance --workers 4
+python scripts/run_shards.py rates_normal --workers 4
+python scripts/freeze_rates.py
+python scripts/run_shards.py tuned_distance --workers 4
+python scripts/run_shards.py tuned_normal --workers 4
+python scripts/run_shards.py centers_dev --workers 4
+python scripts/run_shards.py sensitivity --workers 4
+python scripts/run_shards.py centers --workers 4 --parts 20
+python scripts/run_shards.py row_budget --workers 4 --parts 20
+python scripts/run_shards.py resolution --workers 4
+python scripts/run_shards.py normal-resolution --workers 4
+python scripts/run_shards.py centers-resolution --workers 4 --parts 20
+python scripts/run_shards.py box-grid --workers 4
+python scripts/audit_export.py
+python scripts/audit_export.py --study centers --workers 4
+```
+
+The full study requires many CPU hours. The sharding helper runs disjoint jobs, captures worker logs and collects the results. Lower `--workers` on smaller machines. Completed matching runs are reused. Run the timing controls separately after the parallel jobs have finished.
+
+```bash
+moe-sdf run-matrix --config configs/experiments/matched_time.yaml
+moe-sdf run-matrix --config configs/experiments/clock_distance.yaml
+moe-sdf run-matrix --config configs/experiments/clock_normal.yaml
+moe-sdf run-matrix --config configs/experiments/clock_centers.yaml
+moe-sdf benchmark --config configs/experiments/inference.yaml
+moe-sdf benchmark --config configs/experiments/dense_inference.yaml
+moe-sdf benchmark --config configs/experiments/rank256.yaml
+moe-sdf benchmark --config configs/experiments/rank512.yaml
+python scripts/benchmark_fits.py
+python scripts/audit_checkpoints.py
+moe-sdf summarize --examples
+python scripts/check_results.py
+```
+
+The checkpoint audit verifies local training curves, source hashes, extraction records and required outputs. It records validation scores and checksums without publishing any weights. [Learning curves](reports/figures/training.png) · [Supervision comparison](reports/figures/normal_control.png) · [Historical protocols](docs/experiments.md#historical-evidence) · [Audit of PR 1](docs/review.md)
+
+### Optional version comparison
+
+The [supplementary comparison](docs/comparison.md) uses completed runs on the original and landmark cohorts. The [primary verification record](results/verification.json) describes the frozen study. To rebuild the three supplementary CSV files from the stored scores, run `python -m moe_sdf.comparison`. To refit the additional models after preparing the inputs, use the commands below.
+
+```bash
+python scripts/run_shards.py original_budget --workers 4
+python scripts/run_shards.py original_rate --workers 4
+python scripts/run_shards.py original_final --workers 4
+python scripts/run_shards.py earlier_recipe --workers 4
+python scripts/run_shards.py architecture_check --workers 4
+python -m moe_sdf.comparison
+```
+
+## Inspect a fitted object
+
+After running the [primary study replay](#replay-the-primary-study), use its selected checkpoint to export the raw field.
+
+```bash
+FIT=output/replay/thingi10k_confirm-311329-L3-0/fit/best.pt
+moe-sdf export-mesh --checkpoint "$FIT" --resolution 128 --output output/raw.ply
+moe-sdf export-cache --checkpoint "$FIT" --packed --output output/landmarks.pt
+```
+
+The standalone export retains the query and basis networks and the normalized feature rows. Omit `--packed` for the direct ratio of aggregated features or add `--fp64` for double precision. Choose a new output filename each time. To query the trusted snapshot just created, run this example from the same environment.
+
+```python
+import torch
+
+field = torch.load("output/landmarks.pt", map_location="cpu", weights_only=False)
+x = torch.tensor([[0.2, 0.1, 0.0]], dtype=next(field.parameters()).dtype, requires_grad=True)
+s = field(x)
+gradient, = torch.autograd.grad(s.sum(), x)
+print(s.detach(), gradient)
+```
+
+After full data preparation and training, use the primary paths for reevaluation and optional geometry-aware extraction.
+
+```bash
+FIT=runs/main/thingi10k_confirm-311329-L3-0/best.pt
+moe-sdf evaluate --checkpoint "$FIT" --split test
+moe-sdf export-mesh --checkpoint "$FIT" --resolution 64 --box-grid --output output/padded.ply
+```
+
+`--box-bound` projects the field onto a known geometric lower bound on the standard cube. `--box-grid` also changes the grid spacing along each axis. Both require the corresponding prepared input. The primary field scores use neither change.
+
+## Code map
+
+| Component | Where to look |
+|---|---|
+| Field definitions, gate variants and cache derivation | [Models](src/moe_sdf/models.py), [attention](src/moe_sdf/attention.py), [method](docs/method.md) |
+| Source checks, winding-number audit and sampling | [Preparation](src/moe_sdf/data.py), [sampling](src/moe_sdf/sampling.py) |
+| Configuration, per-object fitting and recovery | [Defaults](configs/default.yaml), [training](src/moe_sdf/training.py), [matrix](src/moe_sdf/matrix.py) |
+| Extraction, frozen checks and performance | [Evaluation](src/moe_sdf/evaluation.py), [diagnostics](src/moe_sdf/diagnostics.py), [benchmarks](src/moe_sdf/benchmark.py) |
+| Paired analysis and plots | [Version comparison](src/moe_sdf/comparison.py), [Statistics](src/moe_sdf/evidence.py), [reports](src/moe_sdf/report.py), [figures](src/moe_sdf/figures.py) |
+| CLI and checks | [Commands](src/moe_sdf/cli.py), [tests](tests), [experiment guide](docs/experiments.md) |
+
+Local `runs/` folders contain full restart checkpoints, best weights, learning curves, meshes and standalone linear inference snapshots. Keep raw meshes, checkpoints, local environments and credentials out of commits. Only deserialize full Python snapshots from trusted runs. Use a branch and a pull request to propose changes.

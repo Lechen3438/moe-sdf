@@ -1,0 +1,8 @@
+# Same selected rates under a five-second limit on ten designs.
+extends: tuned_distance
+seconds: 5
+steps: 4000
+validate: 800
+lr_schedule: elapsed
+seeds: [0]
+shapes: ["90279", "123044", "40179", "289646", "1626828", "276932", "1458699", "119918", "59079", "1036658"]

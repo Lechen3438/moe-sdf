@@ -1,0 +1,3 @@
+# Follow-up ablations. Reuse S0, S1 and S2 from the primary cohort.
+extends: main
+models: [SFix, SNoPlane, S3]

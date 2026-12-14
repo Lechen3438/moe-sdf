@@ -1,0 +1,4 @@
+# New design IDs, selected independently of the first 50 designs.
+extends: main
+datasets: [thingi10k_replication]
+models: [B0, S1, S2, S3, L2, L3]

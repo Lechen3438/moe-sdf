@@ -1,0 +1,10 @@
+# Matched elapsed-time control at the larger anchor budget, two designs per band.
+extends: centers
+k: 512
+sweep: {}
+seconds: 5
+steps: 4000
+validate: 800
+lr_schedule: elapsed
+seeds: [0]
+shapes: ["1716284", "49423", "68659", "92952", "112928", "84319", "1228193", "399899", "1146169", "255172"]

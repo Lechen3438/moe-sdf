@@ -1,0 +1,6 @@
+# Match query dimensions, rank, widths and chunk size to the primary study.
+extends: main
+models: [B0, BM, S1, S2, S3, L2, L3, L3P]
+warmup: 5
+repeats: 21
+batches: [1, 1024]

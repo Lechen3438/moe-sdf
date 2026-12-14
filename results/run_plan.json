@@ -16,83 +16,792 @@
     "threads": 1
   },
   "max_total_gpu_hours": null,
-  "pilot_shape": "37322",
-  "seconds_per_step_including_validation": {
-    "B0": 0.07042905200069072,
-    "B1": 2.36416346362239,
-    "D0": 2.442183078124799,
-    "P0": 2.4538420312492235,
-    "P1": 2.496963833251357,
-    "S1": 0.14893666662828764,
-    "L1": 0.0776560989979771,
-    "S0": 0.11243251037376467,
-    "L0": 0.07675183337414637,
-    "BM": 0.058515520751825534
+  "primary": {
+    "dataset": "thingi10k_confirm",
+    "source": "main",
+    "steps": 1000,
+    "design": "One file per Thing ID. Each band has ten designs. Average seeds within design.",
+    "role": "Test queries on independently fitted objects."
   },
-  "fixed_steps": 300,
-  "cohorts": {
-    "thingi10k": "reduced",
-    "shapenet": "main"
+  "subset": "The first two entries of each confirmation band, paired to the same main rows.",
+  "cost_probe": {
+    "shape": "37322",
+    "scope": "Archived eight-step probe with one validation under concurrent load.",
+    "seconds_per_step": {
+      "B0": 0.07042905200069072,
+      "B1": 2.36416346362239,
+      "D0": 2.442183078124799,
+      "P0": 2.4538420312492235,
+      "P1": 2.496963833251357,
+      "S1": 0.14893666662828764,
+      "L1": 0.0776560989979771,
+      "S0": 0.11243251037376467,
+      "L0": 0.07675183337414637,
+      "BM": 0.058515520751825534
+    }
   },
-  "blocked_datasets": [
-    "shapenet"
-  ],
-  "assumptions": "The cost probe used eight steps with one validation under concurrent load. The course comparison uses equal fixed-step budgets.",
   "status": {
-    "development": {
-      "total": 10,
-      "completed": 10,
+    "main": {
+      "total": 1800,
+      "completed": 1800,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 50,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 16363.09835376803
     },
-    "cost": {
-      "total": 10,
-      "completed": 10,
+    "controls": {
+      "total": 450,
+      "completed": 450,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 50,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 3051.9066109656706
     },
-    "reduced": {
-      "total": 300,
-      "completed": 300,
+    "replication": {
+      "total": 360,
+      "completed": 360,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 20,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 2336.7738816271594
     },
-    "timed": {
-      "total": 80,
-      "completed": 80,
+    "tuned_distance": {
+      "total": 360,
+      "completed": 360,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 30,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 1791.2661005202099
     },
-    "ablation": {
-      "total": 44,
-      "completed": 44,
+    "tuned_normal": {
+      "total": 360,
+      "completed": 360,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 30,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 2494.757029192784
     },
-    "smoke": {
-      "total": 18,
-      "completed": 18,
+    "centers": {
+      "total": 420,
+      "completed": 420,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 20,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 6356.560877375363
     },
-    "converged_dev": {
+    "row_budget": {
       "total": 60,
       "completed": 60,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 20,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 613.1292365000409
     },
-    "converged": {
-      "total": 120,
-      "completed": 120,
+    "clock_distance": {
+      "total": 40,
+      "completed": 40,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        1449,
+        1475,
+        1479,
+        1496,
+        1500,
+        1502,
+        1514,
+        1515,
+        1521,
+        1522,
+        1523,
+        1525,
+        1532,
+        1533,
+        1535,
+        1548,
+        1550,
+        1551,
+        1579,
+        1659,
+        1672,
+        1679,
+        1680,
+        1686,
+        1688,
+        1690,
+        1695,
+        1722,
+        1741,
+        2348,
+        2409,
+        2421,
+        2435,
+        2438,
+        2466,
+        2473,
+        2506,
+        2507,
+        2515
+      ],
+      "summed_training_seconds": 201.38845999806654
+    },
+    "clock_normal": {
+      "total": 40,
+      "completed": 40,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        1064,
+        1077,
+        1078,
+        1081,
+        1087,
+        1088,
+        1089,
+        1092,
+        1093,
+        1098,
+        1106,
+        1109,
+        1111,
+        1115,
+        1117,
+        1118,
+        1147,
+        1176,
+        1183,
+        1190,
+        1193,
+        1196,
+        1209,
+        1212,
+        1230,
+        1231,
+        1843,
+        1848,
+        1855,
+        1856,
+        1866,
+        1890,
+        1891,
+        1897,
+        1913,
+        1916
+      ],
+      "summed_training_seconds": 201.43898146093125
+    },
+    "clock_centers": {
+      "total": 40,
+      "completed": 40,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        242,
+        246,
+        249,
+        250,
+        257,
+        259,
+        592,
+        614,
+        618,
+        620,
+        624,
+        627,
+        632,
+        636,
+        637,
+        690,
+        694,
+        699,
+        713,
+        718,
+        720,
+        730,
+        731,
+        733,
+        1760,
+        1780,
+        1808,
+        1810,
+        1825,
+        1839,
+        1843,
+        1854,
+        1888
+      ],
+      "summed_training_seconds": 203.31560545699904
+    },
+    "subset": {
+      "total": 150,
+      "completed": 150,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 13283.94558858499
+    },
+    "matched_time": {
+      "total": 80,
+      "completed": 80,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        1309,
+        1430,
+        1450,
+        1458,
+        1464,
+        1474,
+        1479,
+        1480,
+        1483,
+        1484,
+        1485,
+        1488,
+        1489,
+        1491,
+        1493,
+        1496,
+        1497,
+        1498,
+        1499,
+        1505,
+        1510,
+        1511,
+        1512,
+        1513,
+        1523,
+        1524,
+        1526,
+        1527,
+        1536,
+        1537,
+        1539,
+        1540,
+        1541,
+        1548,
+        1551,
+        1552,
+        1556,
+        1560,
+        1565,
+        1569,
+        1581,
+        1582,
+        1592,
+        1615,
+        1639,
+        1667,
+        1675,
+        1684,
+        1696,
+        1702,
+        1708,
+        1749,
+        1773,
+        1774,
+        2236,
+        2394,
+        2395,
+        2412,
+        2414,
+        2429,
+        2453,
+        2462,
+        2498,
+        2526,
+        2966,
+        2984,
+        3010,
+        3017,
+        3018,
+        3035,
+        3047,
+        3067,
+        3079,
+        3165
+      ],
+      "summed_training_seconds": 402.81758299388457
+    },
+    "kernel_dev": {
+      "total": 105,
+      "completed": 105,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 604.3730515789939
+    },
+    "centers_dev": {
+      "total": 15,
+      "completed": 15,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 98.77929091700935
     },
     "converged_multi": {
       "total": 210,
       "completed": 210,
       "failed": 0,
-      "pending": 0
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 918.0226612018596
+    },
+    "converged": {
+      "total": 120,
+      "completed": 120,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 10728.68731649997
+    },
+    "converged_dev": {
+      "total": 60,
+      "completed": 60,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 2607.3716112890106
+    },
+    "reduced": {
+      "total": 300,
+      "completed": 300,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        300
+      ],
+      "summed_training_seconds": 1008.7797153325228
+    },
+    "timed": {
+      "total": 80,
+      "completed": 80,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        90,
+        96,
+        100,
+        119,
+        120,
+        121,
+        123,
+        125,
+        276,
+        285,
+        288,
+        291,
+        294,
+        297,
+        299,
+        300,
+        301,
+        304,
+        306,
+        312,
+        314,
+        315,
+        400,
+        401,
+        416,
+        448,
+        500,
+        517,
+        543,
+        555,
+        571,
+        581,
+        587,
+        590,
+        592,
+        600,
+        602,
+        619,
+        648,
+        659,
+        665,
+        672,
+        682,
+        703,
+        709
+      ],
+      "summed_training_seconds": 181.7519921650819
+    },
+    "development": {
+      "total": 10,
+      "completed": 10,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        300
+      ],
+      "summed_training_seconds": 32.499296500056516
+    },
+    "smoke": {
+      "total": 18,
+      "completed": 18,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 2,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        540
+      ],
+      "summed_training_seconds": 57.534575707948534
+    },
+    "cost": {
+      "total": 10,
+      "completed": 10,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 5,
+      "shapes": 1,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        8
+      ],
+      "summed_training_seconds": 82.41499270699569
+    },
+    "ablation": {
+      "total": 44,
+      "completed": 44,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 2,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        300
+      ],
+      "summed_training_seconds": 448.76552966589225
+    },
+    "dev_scale": {
+      "total": 40,
+      "completed": 40,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 628.350845502835
+    },
+    "higher_k": {
+      "total": 120,
+      "completed": 120,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 2773.295107873011
+    },
+    "rank_budget": {
+      "total": 60,
+      "completed": 60,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 10,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 1224.5368132119766
+    },
+    "sensitivity": {
+      "total": 255,
+      "completed": 255,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 2342.3492976689304
+    },
+    "tuning_distance": {
+      "total": 180,
+      "completed": 180,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 1227.9092256621225
+    },
+    "tuning_normal": {
+      "total": 180,
+      "completed": 180,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 1346.2779357071267
+    },
+    "rates_distance": {
+      "total": 180,
+      "completed": 180,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 3,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 1069.963426792965
+    },
+    "rates_normal": {
+      "total": 180,
+      "completed": 180,
+      "failed": 0,
+      "pending": 0,
+      "mesh_failures": 0,
+      "shapes": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "steps": [
+        1000
+      ],
+      "summed_training_seconds": 936.4186247079051
     }
   },
-  "shapenet": "See main.json for admitted shapes and access status."
+  "timing_rows": {
+    "inference": 176,
+    "dense_inference": 88,
+    "fitted_inference": 640,
+    "rank256": 12,
+    "rank512": 12
+  },
+  "frozen_evaluations": {
+    "resolution": {
+      "rows": 250,
+      "extraction_failures": 5
+    },
+    "normal_resolution": {
+      "rows": 600,
+      "extraction_failures": 4
+    },
+    "centers_resolution": {
+      "rows": 400,
+      "extraction_failures": 0
+    },
+    "box_grid": {
+      "rows": 1800,
+      "extraction_failures": 0
+    },
+    "frozen_features": {
+      "rows": 1125,
+      "extraction_failures": 0
+    },
+    "packed_export": {
+      "rows": 150,
+      "extraction_failures": 0
+    },
+    "centers_export": {
+      "rows": 240,
+      "extraction_failures": 0
+    }
+  }
 }

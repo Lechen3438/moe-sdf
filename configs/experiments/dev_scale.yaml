@@ -1,0 +1,8 @@
+# Fixed-step validation sweep. Reuse K=64 from kernel_dev in the analysis.
+extends: kernel_dev
+seeds: [0]
+models: [S1, L3]
+k: 32
+sweep:
+  S1: {k: [128, 256, 512]}
+  L3: {k: [128, 256, 512]}

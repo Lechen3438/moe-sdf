@@ -1,3 +1,6 @@
-# Match the completed Thingi10K study on the second course dataset.
-extends: reduced
-datasets: [shapenet]
+# Primary three-seed comparison on unseen design IDs.
+extends: converged_multi
+datasets: [thingi10k_confirm]
+models: [B0, BM, S0, SR, SF, S1, S2, L1, L1O, L2I, L2, L3]
+match_model: S1
+box_bound: true

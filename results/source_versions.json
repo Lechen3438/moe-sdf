@@ -1,0 +1,99 @@
+{
+  "scope": "The package fingerprint concatenates the source bytes of all top-level Python modules in src/moe_sdf, sorted by filename, and applies SHA-256. Experiment configurations and input manifests are verified separately.",
+  "records": {
+    "90d1cf4db7c668b2077a7b549f79f90061129f8cee3aa0e62401a785d4d369c8": {
+      "revision": null,
+      "studies": {
+        "kernel_dev": 105
+      }
+    },
+    "58173f5b61b2f99d7e8cbd3e09715a8d3e5d4e61f6527cdfe00f1bd952cf92e9": {
+      "revision": "a5d26f81964cc093d74e669da43f5b8db2c5f747",
+      "studies": {
+        "dev_scale": 40,
+        "main": 1800,
+        "subset": 150,
+        "higher_k": 120
+      }
+    },
+    "4b2868b53cf4a6abb100725862deb67a2c43bb5ed7ad910fc8dc35ba34601ddc": {
+      "revision": "76e3dcc59f6264bac651323353951b75471720c9",
+      "studies": {
+        "rank_budget": 60,
+        "controls": 450,
+        "replication": 360
+      }
+    },
+    "4fcdfa0f7f7ec561cae1cd9d7cc90bf5b627fb717295c14e3a39e8a88347cf8e": {
+      "revision": "11f2d9e8f27b325036ffa0b7842cdb7606496794",
+      "studies": {
+        "tuning_distance": 180,
+        "tuning_normal": 180,
+        "rates_distance": 180,
+        "rates_normal": 180
+      }
+    },
+    "6ccc4423455e47fa9f6f5b8220b5461ebcf1bc26adec988069d28143dd046aed": {
+      "revision": "37a1c68d23635db53e93abe08a5c579581d98b06",
+      "studies": {
+        "tuned_distance": 360,
+        "tuned_normal": 360
+      }
+    },
+    "f46509ea7256e89902ac46720c0c510779d0aa7f30528fdda94f87d577a2d75b": {
+      "revision": "65272864245dfecddaffa4caffb78d94902ddd27",
+      "studies": {
+        "centers_dev": 15
+      }
+    },
+    "d78169cf401c21a6bacebd395fde5ace9e0d305adf5c006c66c8783d0d8fab4f": {
+      "revision": "dcaa21f09ad58710829a17d584fe87781316aa89",
+      "studies": {
+        "centers": 420
+      }
+    },
+    "77e290779e48d4b8523b9dd65c5c0c4c71d950ca85250b343fc1b78371c6bc47": {
+      "revision": "8aac28eb05416eee5be77d533af4c8e918352108",
+      "studies": {
+        "sensitivity": 255
+      }
+    },
+    "40ce3e741e97fc50dbc5ff7825087b0ac256e5fce6e2be9fc2f755145600134d": {
+      "revision": "56f1f6b28f439ac9828f67c62aa012eba26fa732",
+      "studies": {
+        "row_budget": 60
+      }
+    },
+    "d3d95f68b9bdca0860162509934022a51adee6f02a306051b36df40f09240987": {
+      "revision": "010d847dbefef023c2e511a5d6158432d4489ede",
+      "studies": {
+        "clock_distance": 40,
+        "clock_normal": 40,
+        "clock_centers": 40,
+        "matched_time": 80
+      }
+    }
+  },
+  "development_replay": {
+    "source": "kernel_dev",
+    "scope": "Fresh fits from the same five prepared development arrays and published configurations. The selected state tensors are compared directly. Timing and serialization bytes are excluded.",
+    "checkpoint_runs": 105,
+    "matched_steps": 105,
+    "identical_selected_state_dicts": 105,
+    "maximum_absolute_difference": {
+      "val_mae": 0,
+      "mae": 0,
+      "near_mae": 0,
+      "far_mae": 0,
+      "rmse": 0,
+      "sign": 0,
+      "iou": 0,
+      "chamfer": 0,
+      "f005": 0,
+      "f01": 0,
+      "oriented": 0,
+      "absolute": 0
+    },
+    "run_source_sha256": "40ce3e741e97fc50dbc5ff7825087b0ac256e5fce6e2be9fc2f755145600134d"
+  }
+}

@@ -1,0 +1,4 @@
+# First two manifest entries per face-count band. Match main by ID and seed.
+extends: main
+shapes: ["311329", "1505020", "168075", "72225", "58069", "82471", "697227", "97473", "98480", "72581"]
+models: [B1, D0, P0, P1, L0]

@@ -1,0 +1,5 @@
+# Retain the fitted sweep keys for B0 and the three 512-anchor models.
+extends: centers
+seeds: [0]
+resolution: 256
+surface_points: 100000

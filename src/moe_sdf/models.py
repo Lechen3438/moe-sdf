@@ -73,6 +73,13 @@ class MoE(Field):
             "per_expert",
             "adaptive",
         )
+        if self.feature_type == "landmark" and (
+            kind == "conditional_softmax"
+            or gate == "none"
+            or self.per_expert_gate
+            or self.gate_kernel != "gaussian"
+        ):
+            raise ValueError("Spatial landmarks require one shared Gaussian bandwidth")
         d, w = c["query"], c["width"]
         self.query = network(3, w, 2, d)
         self.keys = nn.Parameter(torch.randn(len(p), d) * 0.05)
@@ -120,6 +127,9 @@ class MoE(Field):
                     c["rank"], d + spatial_dim, c["projection"], self.feature_type
                 ),
             )
+            if c.get("model") == "L4":
+                # Learn only the positions, with exactly the same starting field as L3.
+                self.centers = nn.Parameter(self.omega[:, -3:].clone().contiguous())
         self.invalidate_cache()
 
     @property
@@ -236,6 +246,52 @@ class MoE(Field):
         return torch.cat(chunks)
 
 
+def model_config(c):
+    """Resolve named model variants before logging, training or restoring them."""
+    cfg = dict(c)
+    name = cfg["model"]
+    if "model_lrs" in cfg:
+        cfg["lr"] = cfg["model_lrs"][name]
+    cfg.setdefault("match_model", "D0")
+    cfg.setdefault("box_bound", False)
+    if name == "BM":
+        # Count the actual reference architecture, without consuming training RNG.
+        with torch.random.fork_rng(devices=[]):
+            p = torch.zeros(cfg["k"], 3)
+            reference = make(dict(cfg, model=cfg.get("match_model", "D0")), p, p)
+            target = sum(t.numel() for t in reference.parameters())
+        depth = cfg["regular_depth"]
+        cfg["regular_width"] = min(
+            range(4, 1025),
+            key=lambda w: abs(5 * w + 1 + (depth - 1) * w * (w + 1) - target),
+        )
+    if name in ("B1", "D0", "D1", "DC", "DF", "SR"):
+        cfg["sampler"] = "random"
+    elif name in ("P0", "SF"):
+        cfg["sampler"] = "fps"
+    elif name == "P1":
+        cfg["sampler"] = "geometry"
+    if name == "SNoPlane":
+        cfg["tangent"] = False
+    if name == "S3":
+        # Same independent scales and optimizer as S2, initialized equally.
+        cfg["gate_mode"] = "per_expert"
+    if name in ("D1", "DC", "S2", "S3", "L2", "L2I"):
+        if cfg.get("gate_mode", "shared") == "shared":
+            cfg["gate_mode"] = "adaptive"
+        if cfg.get("gate_lr_scale", 1.0) == 1.0:
+            cfg["gate_lr_scale"] = 5.0
+    if name == "DC":
+        cfg["gate_kernel"] = "cauchy"
+    if name in ("L2", "L1O"):
+        cfg["feature_type"] = "orf"
+    if name == "L2I":
+        cfg["feature_type"] = "iid"
+    if name in ("L3", "L4"):
+        cfg["feature_type"] = "landmark"
+    return cfg
+
+
 def make(c, p=None, n=None):
     name = c["model"]
     if name in ("B0", "BM", "regular"):
@@ -251,23 +307,26 @@ def make(c, p=None, n=None):
         "S0",
         "S1",
         "S2",
+        "S3",
+        "SFix",
+        "SNoPlane",
+        "SR",
+        "SF",
         "L0",
         "L1",
         "L2",
+        "L1O",
+        "L2I",
+        "L3",
+        "L4",
     )
     if name not in valid:
         raise ValueError(f"Unknown model ID: {name}")
-    cfg = dict(c)
-    if name in ("D1", "DC", "S2", "L2") and cfg.get("gate_mode", "shared") == "shared":
-        cfg["gate_mode"] = "adaptive"
-    if name == "DC" and cfg.get("gate_kernel", "gaussian") == "gaussian":
-        cfg["gate_kernel"] = "cauchy"
-    if name == "L2" and cfg.get("feature_type", "iid") == "iid":
-        cfg["feature_type"] = "orf"
+    cfg = model_config(c)
     kind = {"S": "separable_softmax", "L": "linear"}.get(name[0], "conditional_softmax")
     gate = (
         "none"
         if name in ("B1", "S0", "L0")
-        else ("fixed" if name == "DF" else "learned")
+        else ("fixed" if name in ("DF", "SFix") else "learned")
     )
     return MoE(cfg, p, n, kind, gate)

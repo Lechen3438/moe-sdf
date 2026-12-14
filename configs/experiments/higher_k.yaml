@@ -1,0 +1,7 @@
+# Secondary check of the high-K regime on the preselected ten designs.
+extends: subset
+models: [S1, L3]
+k: 128
+sweep:
+  S1: {k: [512]}
+  L3: {k: [512]}
