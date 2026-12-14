@@ -8,6 +8,7 @@ from shutil import copyfile
 
 from fetch_thingi import REV, download
 
+from moe_sdf.comparison import INDEPENDENT, ORIGINAL
 from moe_sdf.config import config
 from moe_sdf.data import digest, prepare_one, save_json
 from moe_sdf.evaluation import evaluate
@@ -54,6 +55,14 @@ def replay(shape_id, model, seed, study="main", k=None):
     )
     if not expected or expected["status"] != "complete":
         raise ValueError(f"No published result for {key}")
+    # The first manifest predates embedded source hashes. Its separate audit
+    # records the hash of every input file for the same manifest.
+    if ds == "thingi10k":
+        audit = json.loads(Path("results/thingi10k_audit.json").read_text())
+        entry = next(r for r in audit if r["id"] == shape_id)
+        if entry["manifest"] != digest(source) or entry["path"] != item["path"]:
+            raise ValueError("Source audit differs from the original manifest")
+        item = dict(item, source_sha256=entry["sha256"])
     if (
         digest(source) != expected["manifest_sha256"]
         or item["source_sha256"] != expected["source_sha256"]
@@ -111,6 +120,8 @@ def main():
             "tuned_normal",
             "centers",
             "row_budget",
+            *ORIGINAL,
+            *INDEPENDENT,
         ],
         default="main",
     )

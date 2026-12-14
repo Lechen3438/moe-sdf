@@ -14,6 +14,11 @@ import pytest
         ("centers", "1716284", "L4", None, 64),
         ("centers", "1716284", "L4", 512, 512),
         ("row_budget", "1716284", "S3", 128, 128),
+        ("original_budget", "37620", "S2", 64, 64),
+        ("original_rate", "37620", "S3", 64, 64),
+        ("original_final", "37620", "S3", 512, 512),
+        ("earlier_recipe", "1716284", "S2", 64, 64),
+        ("architecture_check", "1716284", "L2", 512, 512),
     ],
 )
 def test_replay_selection(monkeypatch, study, shape, model, requested, expected):

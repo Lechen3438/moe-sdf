@@ -1,0 +1,5 @@
+# Transfer the original 64-anchor recipe to the final 20 designs.
+extends: converged_multi
+datasets: [thingi10k_centers]
+models: [S2, L2]
+box_bound: true

@@ -52,6 +52,8 @@ CVT denotes four weighted medoid updates starting from FPS. The table describes 
 | `sensitivity.json` | 5 development objects × 17 configurations × 3 seeds | Vary one factor at a time and repeat the S3 and L4 defaults as paired controls |
 | `centers.json` | 20 new designs × 7 model and anchor combinations × 3 seeds | Compare B0 with S3, L3 and L4 at K = 64 and 512, with R = 128 for both caches |
 | `row_budget.json` | Same 20 designs × 1 field × 3 seeds | Fit S3 with 128 anchors to match the number of query rows in L4 |
+| `original_budget.json`, `original_rate.json` and `original_final.json` | 10 original files × 10 settings × 3 seeds | Trace the model, rate, normal loss and anchor count against the archived scores |
+| `earlier_recipe.json` and `architecture_check.json` | 20 landmark designs × 6 settings × 3 seeds | Repeat the earlier recipe and match each earlier model to the final training conditions |
 | `centers_export.json` | All 240 L3 and L4 fits in this study | Recheck export precision and measure center displacement for both anchor budgets |
 | `clock_centers.json` | First two designs per band × 4 fields, seed 0 | Five-second control for the landmark study at K = 512 |
 | `clock_distance.json` and `clock_normal.json` | First two new designs in each band × 4 fields × 1 seed for each loss | Check both objectives with the selected rates under five-second budgets |
@@ -106,11 +108,13 @@ Use the [README commands](../README.md#reproduce-the-study). `scripts/run_shards
 
 Each local `runs/<experiment>/<dataset>-<id>-<model>-<seed>/` contains `run.json` with settings, environment and a package digest, `curve.json`, `best.pt` and `last.pt`. The last checkpoint stores model, optimizer, scheduler, random states and elapsed time. Meshes and frozen linear snapshots are written alongside the weights. Secondary mesh comparisons use their own folders. These artifacts and input data stay local.
 
-`python scripts/audit_checkpoints.py --study main` checks one set of local artifacts. Without `--study` it checks all current studies and rebuilds [the validation histories](../results/training_history.json). That file records a source digest, environment, best and restart checkpoint checksums and all validation visits per fit. `scripts/check_results.py` reproduces the checkpoint choice and first threshold crossing from those histories without reading weights. SHA-256 identifies a file in the measured run. Equivalent training on a different machine can produce different weight bytes.
+`python scripts/audit_checkpoints.py --study main` checks one set of local artifacts. Without `--study` it checks the studies in the primary checkpoint ledger and rebuilds [the validation histories](../results/training_history.json). That file records a source digest, environment, best and restart checkpoint checksums and all validation visits per fit. `scripts/check_results.py` reproduces the checkpoint choice and first threshold crossing from those histories without reading weights. SHA-256 identifies a file in the measured run. Equivalent training on a different machine can produce different weight bytes.
 
 The [source ledger](../results/source_versions.json) links the recorded fits to Git revisions by hashing the concatenated bytes of the top-level Python files in `src/moe_sdf` in filename order. `python scripts/check_sources.py` checks those counts in the distributed archive. Add `--git` in a full clone to hash the referenced revisions directly. The first 105 development fits predate the first matching source snapshot. A separate replay from the same prepared arrays reproduced every selected tensor, every selected step and all 12 reported quality metrics exactly. Timing and serialization bytes are excluded from that comparison. The ledger describes the published study and should be checked before replacing training histories with new runs.
 
 A dry run writes `results/<name>.plan.json`. An actual rerun skips completed matching records, resumes interrupted fits at the last saved validation and preserves incompatible completed records. Use a distinct configuration filename when changing the protocol. A standalone `train` command needs `--resume` to resume a manual run. Rebuild summary tables with `moe-sdf summarize`. Add `--examples` only when local primary weights, meshes and processed data are present.
+
+The [supplementary version comparison](comparison.md) stores its five matrices separately from the primary checkpoint ledger. Run `python -m moe_sdf.comparison` to format their score tables from the saved rows.
 
 ## Historical evidence
 

@@ -1,0 +1,9 @@
+# Evaluate the final training recipe on the original ten files. Raw fields only.
+extends: centers
+datasets: [thingi10k]
+models: [S3, L4]
+model_lrs: {S3: 0.008, L4: 0.008}
+sweep:
+  S3: {k: [512]}
+  L4: {k: [512]}
+box_bound: false

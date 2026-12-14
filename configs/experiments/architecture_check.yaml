@@ -1,0 +1,7 @@
+# Matched post hoc architecture comparison using the final landmark study protocol.
+extends: centers
+models: [S2, L2]
+model_lrs: {S2: 0.008, L2: 0.008}
+sweep:
+  S2: {k: [512]}
+  L2: {k: [512]}

@@ -7,6 +7,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from moe_sdf.comparison import INDEPENDENT, ORIGINAL
+
 
 def run(name, workers, parts=None):
     parts = workers if parts is None else parts
@@ -79,6 +81,8 @@ def main():
             "centers",
             "sensitivity",
             "row_budget",
+            *ORIGINAL,
+            *INDEPENDENT,
             "resolution",
             "normal-resolution",
             "centers-resolution",
