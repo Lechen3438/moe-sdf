@@ -1,0 +1,6 @@
+# Post hoc row-matched control for a 512-anchor, 128-row landmark cache.
+extends: centers
+models: [S3]
+k: 128
+model_lrs: {S3: 0.008}
+sweep: {}

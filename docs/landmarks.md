@@ -23,3 +23,7 @@ Use the standard five extraction conditions on the 20 seed-0 fields per model. U
 ## Development sensitivity
 
 After freezing the held-out experiments, run a [one-factor sweep](../configs/experiments/sensitivity.yaml) on the original five development meshes. Use the same normal loss, 64 anchors, 1,000 updates and three seeds as in the development check. For S3 vary the initial bandwidth, the normal-variation weight in the sampler, and the tangent term separately. Setting the weight to zero returns the initial FPS sample. For L4 vary the rank, basis width and projection seed separately. Changing the projection seed changes the orthogonal content rows and the initial spatial centers together. Refit both defaults to check reproducibility. These repeated fits are paired controls. None of the results changes a held-out configuration.
+
+## Post hoc control for deployment cost
+
+Comparing exact attention and a cache with the same 512 anchors gives them very different query costs. After the fixed-update study, add S3 at 128 anchors with identical settings, designs, seeds and supervision. Compare it with L4 at 512 anchors and 128 feature rows. Also include the fixed-center cache and the two existing S3 budgets as references. Preserve the original seven choices and their comparisons. This exploratory check matches the number of rows evaluated. It does not match the number of anchors, training cost, parameter count or attention formula. Exact S3 also needs the squared query norm. Time each of the eight seed-0 fields on identical coordinates within each design.

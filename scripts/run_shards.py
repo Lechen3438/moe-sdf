@@ -78,6 +78,7 @@ def main():
             "centers_dev",
             "centers",
             "sensitivity",
+            "row_budget",
             "resolution",
             "normal-resolution",
             "centers-resolution",

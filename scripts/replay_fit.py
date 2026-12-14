@@ -105,6 +105,7 @@ def main():
             "tuned_distance",
             "tuned_normal",
             "centers",
+            "row_budget",
         ],
         default="main",
     )

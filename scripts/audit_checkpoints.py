@@ -28,6 +28,7 @@ STUDIES = (
     "centers_dev",
     "centers",
     "sensitivity",
+    "row_budget",
     "clock_distance",
     "clock_normal",
     "clock_centers",
