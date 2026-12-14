@@ -19,3 +19,7 @@ The comparison at 512 anchors also receives a five-second control. Use the first
 ## Frozen mesh check
 
 Use the standard five extraction conditions on the 20 seed-0 fields per model. Use the regular network and the 512-anchor setting for all three expert methods. Measure surface distances on 100,000 area samples per surface and report paired differences on the 256³ raw grid. The first design in each band provides the matched qualitative views. These extractions play no role in fitting or model selection.
+
+## Development sensitivity
+
+After freezing the held-out experiments, run a [one-factor sweep](../configs/experiments/sensitivity.yaml) on the original five development meshes. Use the same normal loss, 64 anchors, 1,000 updates and three seeds as in the development check. For S3 vary the initial bandwidth, the normal-variation weight in the sampler, and the tangent term separately. Setting the weight to zero returns the initial FPS sample. For L4 vary the rank, basis width and projection seed separately. Changing the projection seed changes the orthogonal content rows and the initial spatial centers together. Refit both defaults to check reproducibility. These repeated fits are paired controls. None of the results changes a held-out configuration.

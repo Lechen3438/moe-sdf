@@ -77,6 +77,7 @@ def main():
             "tuned_normal",
             "centers_dev",
             "centers",
+            "sensitivity",
             "resolution",
             "normal-resolution",
             "centers-resolution",
