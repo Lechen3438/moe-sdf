@@ -38,6 +38,27 @@ For S2, L2 and L2I, $\ell_j$ starts at 0.75 times the mean of the three nearest 
 
 The follow-up S3 uses the same K trainable scales and group learning rate as S2. It sets each $\rho_j$ to $\log(\exp(0.2-0.02)-1)$, eliminating the pairwise initialization. All scales start at 0.2. The initial field agrees with S1 at the same seed. During fitting the scales receive distinct gradients from their own anchor positions, keys and residuals. A [regression test](../tests/test_protocol.py) checks the initialization, matched non-gate parameters and scale gradients. SNoPlane disables only the tangent term in S1, including during packed evaluation.
 
+### Pluggable routers in spacing units
+
+The [router module](../src/moe_sdf/modulation.py) computes $a(x)=\operatorname{softmax}_j(q^\top k_j/\tau-\varphi_j(x)+m_j(x))$ for conditional experts with exact softmax. Its lengths are multiples of $r_K$, the median distance from an anchor to its nearest other anchor. A scale is $\ell=\ell_{\min}+\operatorname{softplus}(\rho)$ with $\ell_{\min}=0.1\,r_K$, or a sigmoid between two bounds when a maximum is set. These variants have no separate learning rate for the scales.
+
+| ID | Penalty $\varphi_j$ | Initial scale |
+|---|---|---|
+| MI / MF | $\lVert x-p_j\rVert^2/(2\ell^2)$, learned / fixed | $r_K$ |
+| MP | $\lVert x-p_j\rVert^2/(2\ell_j^2)$ | Nearest-anchor distance $r_j$, clipped to $[0.5,2]\,r_K$ |
+| MA / MAP | $t_j^2/(2\ell_t^2)+h_j^2/(2\ell_n^2)$ with shared / per-anchor scales | $r_K$ / clipped $r_j$ for both |
+| MM | $g(\lVert x-p_j\rVert)-g(0)$ for a monotone network $g$ with 16 hidden units | $g(r_K)-g(0)=0.5$ |
+| MK | As MI, keeping the 16 nearest anchors per query | $r_K$ |
+| I0 | As MF with a zero content score and zero residual | $r_K$ |
+
+Here $h_j=n_j^\top(x-p_j)$ is the offset along the normal and $t_j^2=\lVert x-p_j\rVert^2-h_j^2$ is the squared tangential offset. Softplus weights and activations make $g$ nondecreasing by construction. The mask $m_j$ is $-10^9$ for excluded anchors and never excludes the nearest one. MK still evaluates every expert, so it measures the accuracy cost of sparsity and gives no speedup. I0 blends tangent planes with Gaussian weights and has no parameter that receives a nonzero gradient. It is the zero-training reference.
+
+MI differs from D0 in its initial scale, lower bound and distance arithmetic. Use MI as the reference when reading the other router variants.
+
+Every penalty except the monotone network has an exact inner-product form $\tilde q^\top\tilde k_j+c_j$ up to a term shared by all experts. The anisotropic case uses $\tilde q=[q/\sqrt\tau,\ x,\ \operatorname{vec}(xx^\top)]$ and $\tilde k_j=[k_j/\sqrt\tau,\ 2M_jp_j,\ -\operatorname{vec}(M_j)]$ with $M_j=(I-n_jn_j^\top)/(2\ell_t^2)+n_jn_j^\top/(2\ell_n^2)$ and $c_j=-p_j^\top M_jp_j$. [Tests](../tests/test_modulated_attention.py) check these identities to $10^{-10}$ in FP64. The cached L variants do not consume them yet.
+
+Each evaluation writes `diagnostics.json` next to the checkpoint and stores the same values under `routing.diagnostics`. It reports attention entropy and effective expert count, the weight on the nearest 1, 4 and 16 anchors, the weight beyond $3\,r_K$, the Gini coefficient of mean expert usage, the number of experts with mean usage below $10^{-4}$, and the scales divided by $r_K$. Fits of the earlier model IDs record the same fields from now on. None of these variants has measured results yet.
+
 ## Choosing K anchors
 
 Each sampler sees the same 50,000 surface candidates drawn by triangle area. Random selects distinct indices uniformly without replacement. Farthest point sampling (FPS) starts from a seeded uniform index. It repeatedly maximizes the squared distance to the nearest selected point. A mask excludes chosen indices even when positions coincide. Ties go to the lowest index.

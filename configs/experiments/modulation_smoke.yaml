@@ -1,0 +1,2 @@
+extends: smoke
+models: [B1, D0, MI, MF, MP, MA, MAP, MM, MK, I0]

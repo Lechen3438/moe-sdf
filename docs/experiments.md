@@ -12,6 +12,12 @@ The [measured tables](../reports/tables.md) and [run counts](../results/run_plan
 | DF / D0 | Conditional MLP, softmax | Fixed / learned shared Gaussian | Random |
 | D1 / DC | Conditional MLP, softmax | Adaptive Gaussian / rational quadratic | Random |
 | P0 / P1 | Conditional MLP, softmax | Learned shared Gaussian | FPS / geometry-aware |
+| MI / MF | Conditional MLP, softmax | Learned / fixed shared Gaussian in spacing units | Random |
+| MP | Conditional MLP, softmax | One Gaussian scale per anchor in spacing units | Random |
+| MA / MAP | Conditional MLP, softmax | Tangential and normal scales, shared / per anchor | Random |
+| MM | Conditional MLP, softmax | Monotone network of distance | Random |
+| MK | Conditional MLP, softmax | As MI, 16 nearest anchors per query | Random |
+| I0 | Tangent planes only, zero content score | Fixed shared Gaussian in spacing units | Random |
 | S0 | Separable, exact softmax | None | CVT |
 | SR / SF / S1 | Separable, exact softmax | Learned shared Gaussian | Random / FPS / CVT |
 | S2 | Separable, exact softmax | Adaptive Gaussian | CVT |
@@ -24,7 +30,7 @@ The [measured tables](../reports/tables.md) and [run counts](../results/run_plan
 | L3 | Separable, orthogonal content plus Sobol spatial landmarks | Shared Gaussian | CVT |
 | L4 | As in L3 with learned spatial locations, keeping the initial quadrature weights | Shared Gaussian | CVT |
 
-CVT denotes four weighted medoid updates starting from FPS. The table describes the current study. In earlier experiments the S and L variants use the sampler in the archived configuration. [Method details](method.md) include the formulas, initializations and memory costs.
+The M variants and I0 use the [pluggable router](method.md#pluggable-routers-in-spacing-units). [modulation_dev.yaml](../configs/experiments/modulation_dev.yaml) plans them on the five development objects with three seeds. It has not been run. CVT denotes four weighted medoid updates starting from FPS. The table describes the current study. In earlier experiments the S and L variants use the sampler in the archived configuration. [Method details](method.md) include the formulas, initializations and memory costs.
 
 ## Primary training protocol
 

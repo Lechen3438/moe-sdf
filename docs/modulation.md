@@ -1,0 +1,47 @@
+# Distance-modulated attention
+
+This page covers the first extension in Problem 2, which asks how attention should depend on the distance from a query to each expert. It lists what the repository measures today, what the router module adds and what remains to be run. [Formulas](method.md#distance-modulation) · [Router module](../src/moe_sdf/modulation.py) · [Tests](../tests/test_modulated_attention.py)
+
+## Measured so far
+
+These results use the built-in Gaussian gates and come from the completed studies. The router variants below did not exist when they were run.
+
+| Question | Result | Source |
+|---|---|---|
+| Does a distance gate reduce attention on far experts? | With 64 anchors, weight on anchors more than 0.5 units away fell from 80.5% without a gate to 17.6% with one shared learned scale (S1). | [Primary study](../results/main_summary.csv) |
+| Does it improve accuracy? | S1 reached mean test MAE 0.00879 against 0.01025 for the coordinate MLP on the same 50 designs. | [Primary study](../results/main_summary.csv) |
+| Does one scale per anchor help? | S3 reached 0.00848 on the 50 designs and 0.00924 on 20 more. It beat the shared scale on 41 of 50 and 17 of 20 designs. | [Controls](../results/controls_paired.csv) |
+| Does a spacing-based initial scale help? | The lead of S3 over the spacing-based initialization on the 20-design replication remains uncertain. | [Follow-up](followup.md) |
+
+The adaptive gate changes its initialization and learning rate as well as its parameter count. [Limits of the evidence](limitations.md#what-the-comparisons-isolate) explains what that contrast can and cannot show.
+
+## Added by the router module
+
+The module implements the gate as a separate component for conditional experts with exact softmax. Earlier model IDs keep their code path and their resolved settings.
+
+| ID | Gate | Question it answers |
+|---|---|---|
+| MI / MF | Shared Gaussian scale, learned / fixed, starting at the anchor spacing | Does learning the scale matter? |
+| MP | One Gaussian scale per anchor | Do scales follow local spacing or curvature? |
+| MA / MAP | Separate tangential and normal scales, shared / per anchor | Does the gate become narrow along the surface and wide along the normal? |
+| MM | Monotone network of distance | How much does a Gaussian shape cost? |
+| MK | Shared Gaussian restricted to the 16 nearest anchors | How much accuracy does sparse routing lose? |
+| I0 | Fixed Gaussian blend of tangent planes, no learned content or residual | How far does geometry alone go without training? |
+
+Lengths are multiples of the median nearest-anchor distance $r_K$, so one setting carries across anchor counts. The module also provides distance and nearest-anchor masks, the augmented query and key vectors that a cached linear path needs, and routing diagnostics. Every evaluation now writes `diagnostics.json` with attention entropy, effective expert count, weight on the nearest 1, 4 and 16 anchors, weight beyond $3\,r_K$, the Gini coefficient of expert usage, the count of unused experts and the learned scales over $r_K$.
+
+## Check it
+
+```bash
+python -m pytest -q tests/test_modulated_attention.py
+moe-sdf run-matrix --config configs/experiments/modulation_smoke.yaml --dry-run
+```
+
+The tests cover normalization, reduction to plain softmax, the augmented inner-product identities in FP32 and FP64, the tangent-plane blend, monotonicity, both masks, input gradients, the anisotropic direction, invalid inputs, state loading without anchors and the single-expert case. Three more fit, restore and evaluate MA, MK and I0 on the analytic sphere.
+
+## Not measured yet
+
+- **Real objects.** No router variant has been fitted to a Thingi10K file. [modulation_dev.yaml](../configs/experiments/modulation_dev.yaml) plans 11 models on the five development files with three seeds, 165 fits in total.
+- **Scale learning rate.** S2 and S3 start their scale group at five times the base rate. The router variants use the base rate for every parameter. In the analytic smoke run the shared scale stayed near its initial value.
+- **Cached inference.** The L variants do not consume the anisotropic augmentation. The masks and the monotone gate have no cached form.
+- **Reference choice.** MI differs from D0 in initial scale, lower bound and distance arithmetic. Compare router variants with MI.

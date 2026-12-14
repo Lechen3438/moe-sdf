@@ -10,7 +10,8 @@ from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
 from .attention import FrozenField, FrozenSoftmax
-from .data import surface
+from .data import save_json, surface
+from .modulation import expert_spacing, summarize, weight_diagnostics
 from .training import get_data, restore, sync
 
 
@@ -134,6 +135,16 @@ def routing(model, x, y):
             else (float(ell_tensor.std()) if ell_tensor.numel() > 1 else 0.0)
         ),
     )
+    # Spacing-relative fields, comparable across anchor counts and gate families.
+    router = getattr(model, "router", None)
+    if router is not None:
+        fields = router.diagnose_weights(x, a)
+    else:
+        r_k = expert_spacing(model.p)[1]
+        fields = weight_diagnostics(a, distance.square(), r_k)
+        if ell_tensor is not None:
+            fields["ell_over_rk"] = ell_tensor / r_k
+    result["diagnostics"] = summarize(fields)
     for name, mask in [
         ("near", distance <= 0.2),
         ("mid", (distance > 0.2) & (distance <= 0.5)),
@@ -243,6 +254,7 @@ def evaluate(path: Path, split="test", device="cpu"):
             torch.tensor(x[idx], device=device),
             torch.tensor(y[idx, None], device=device),
         )
+        save_json(path.with_name("diagnostics.json"), out["routing"]["diagnostics"])
     gt = trimesh.Trimesh(a["vertices"], a["faces"], process=False)
     t = perf_counter()
     grid = sample_grid(hot, c["resolution"], c["chunk"])
