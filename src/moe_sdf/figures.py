@@ -825,6 +825,8 @@ def deployment_plot(rows, path):
                 mid, _, k = r["model"].partition("@")
                 col = color(mid.removesuffix("P"))
                 marker = {"B0": "X", "S3": "^", "L3P": "D", "L4P": "o"}[mid]
+                if k == "128":
+                    marker = "s"
                 ax.scatter(
                     r[key] / scale,
                     1000 * r["mae"],
@@ -861,10 +863,11 @@ def deployment_plot(rows, path):
                     label="64 anchors",
                 ),
                 Line2D([], [], marker="o", c=MUTE, ls="none", label="512 anchors"),
+                Line2D([], [], marker="s", c=color("S3"), ls="none", label="S3 at 128"),
                 Line2D([], [], ls="--", c=MUTE, label="Pareto frontier"),
             ]
         )
-        common_key(fig, key, 7, 0.99)
+        common_key(fig, key, 4, 0.97)
 
 
 def plot_study(tables, folder):

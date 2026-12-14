@@ -85,6 +85,9 @@ CENTER_CONTRASTS = tuple(
     for k in (512, 64)
     for model, ref in CENTER_CLOCK_CONTRASTS
 ) + tuple((f"{model}@512", f"{model}@64") for model in ("S3", "L3", "L4"))
+ROW_CONTRASTS = tuple(
+    (model, "S3@128") for model in ("L4@512", "L3@512", "S3@64", "S3@512")
+)
 
 
 def group(rows, field):
@@ -591,6 +594,26 @@ def center_labels(rows):
     ]
 
 
+def deployment_fits(centers, extra):
+    """The two studies both use the same default S3 key for different budgets."""
+    return [
+        dict(
+            r,
+            study=study,
+            source_key=r["key"],
+            key=r["key"] if study == "centers" else f"{study}/{r['key']}",
+        )
+        for study, rows in (("centers", centers), ("row_budget", extra))
+        for r in rows
+    ]
+
+
+def row_budget_controls(centers, extra):
+    """Reuse paired outcomes, adding only the 128-anchor exact fits."""
+    selected = {m for a, b in ROW_CONTRASTS for m in (a, b)}
+    return [r for r in center_labels(centers + extra) if r["model"] in selected]
+
+
 def sensitivity_table(rows, config):
     """Summarize separate one-factor contrasts on validation data only."""
     out = []
@@ -823,12 +846,15 @@ def fitted_summary(rows):
         sizes = {r["hot_bytes"] for r in items}
         if len(sizes) != 1:
             raise ValueError("Inconsistent fitted deployment size")
-        ratios, crossover = [], []
+        ratios, crossover, row_ratios = [], [], []
         ref = "S3@" + mid.split("@")[1] if mid.startswith("L") else None
         if ref:
             for r in items:
                 baseline = by_input[r["id"], batch, grad][ref]
                 ratios.append(baseline["median_s"] / r["median_s"])
+                matched = by_input[r["id"], batch, grad].get("S3@128")
+                if matched:
+                    row_ratios.append(matched["median_s"] / r["median_s"])
                 diff = baseline["median_s"] - r["median_s"]
                 if diff > 0:
                     crossover.append(
@@ -847,6 +873,7 @@ def fitted_summary(rows):
                 },
                 reference=ref,
                 paired_speedup=float(np.median(ratios)) if ratios else None,
+                equal_rows_speedup=float(np.median(row_ratios)) if row_ratios else None,
                 faster=len(crossover) if ref else None,
                 break_even_batches=float(np.median(crossover)) if crossover else None,
             )

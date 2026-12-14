@@ -11,10 +11,12 @@ from moe_sdf.evidence import (
     center_export_tables,
     check_curve,
     contrast,
+    deployment_fits,
     deployment_table,
     fitted_summary,
     grid_contrasts,
     learning_summary,
+    row_budget_controls,
     scaling_summary,
     selection_tables,
     sensitivity_table,
@@ -379,6 +381,34 @@ def test_pareto_uses_the_frozen_field_values_and_only_timed_seeds():
     assert not first["pareto_hot_bytes"] and second["pareto_hot_bytes"]
     assert not first["pareto_full_bytes"] and second["pareto_full_bytes"]
     assert first["pareto_batch_ms"] and second["pareto_batch_ms"]
+
+
+def test_row_budget_keys_disambiguate_same_model_in_two_studies():
+    r = dict(key="mesh-1-S3-0", model="S3", id="1", seed=0, config=dict(k=64))
+    exact = dict(r, config=dict(k=128))
+    rows = deployment_fits([r], [exact])
+    assert len({s["key"] for s in rows}) == 2
+    assert {s["source_key"] for s in rows} == {r["key"]}
+    c = row_budget_controls([r], [exact])
+    assert {x["model"] for x in c} == {"S3@64", "S3@128"}
+    template = dict(
+        id="1",
+        input_sha256="same",
+        median_s=0.5,
+        p95_s=0.6,
+        hot_bytes=100,
+        build_s=0,
+        batch=1,
+        gradient=False,
+        points_s=2,
+    )
+    source = [
+        dict(template, model="S3@128"),
+        dict(template, model="S3@512", median_s=2.5),
+        dict(template, model="L4P@512", median_s=1.0),
+    ]
+    packed = next(x for x in fitted_summary(source) if x["model"] == "L4P@512")
+    assert packed["paired_speedup"] == 2.5 and packed["equal_rows_speedup"] == 0.5
 
 
 def test_sensitivity_rejects_duplicate_mixed_and_test_cells():

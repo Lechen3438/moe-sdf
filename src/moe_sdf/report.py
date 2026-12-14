@@ -18,6 +18,7 @@ from .evidence import (
     CONTRASTS,
     CONTROL_CONTRASTS,
     REPLICATION_CONTRASTS,
+    ROW_CONTRASTS,
     SUBSET_CONTRASTS,
     TIME_CONTRASTS,
     anchor_tables,
@@ -26,6 +27,7 @@ from .evidence import (
     center_export_tables,
     center_labels,
     comparisons,
+    deployment_fits,
     deployment_table,
     fitted_summary,
     grid_contrasts,
@@ -37,6 +39,7 @@ from .evidence import (
     packed_summary,
     rank_tables,
     routing_summary,
+    row_budget_controls,
     sampler_summary,
     scale_summary,
     scaling_summary,
@@ -505,6 +508,7 @@ STUDIES = [
     ("tuned_distance", "Distance supervision on 30 additional designs"),
     ("tuned_normal", "Distance and normal supervision on the same 30 designs"),
     ("centers", "Fixed and learned spatial centers on 20 additional designs"),
+    ("row_budget", "Exact control at 128 query rows on the same 20 designs"),
     ("clock_distance", "Five seconds with tuned distance supervision"),
     ("clock_normal", "Five seconds with tuned normal supervision"),
     ("clock_centers", "Five-second fits at 512 anchors on the landmark subset"),
@@ -531,6 +535,7 @@ PAIRS = {
     "clock_distance": TUNED_CONTRASTS,
     "clock_normal": TUNED_CONTRASTS,
     "centers": CENTER_CONTRASTS,
+    "row_budget": ROW_CONTRASTS,
     "clock_centers": CENTER_CLOCK_CONTRASTS,
     "subset": SUBSET_CONTRASTS,
 }
@@ -565,6 +570,8 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
             runs = subset_rows(primary, runs)
         if name == "centers":
             runs = center_labels(runs)
+        if name == "row_budget":
+            runs = row_budget_controls(all_rows["centers"], runs)
         table = summary(runs, extended=name in PAIRS or name == "kernel_dev")
         tables[name] = table
         write_csv(root / f"{name}_summary.csv", table)
@@ -724,7 +731,9 @@ def summarize(root: Path, output: Path, *, archive_plots=False, examples=False):
         write_csv(root / "fitted_inference_summary.csv", tables["fitted"])
         if all_rows["centers"] and center_exports:
             tables["deployment"] = deployment_table(
-                all_rows["centers"], center_exports, tables["fitted"]
+                deployment_fits(all_rows["centers"], all_rows["row_budget"]),
+                center_exports,
+                tables["fitted"],
             )
             write_csv(root / "deployment.csv", tables["deployment"])
     plot_study(tables, folder)
@@ -885,6 +894,13 @@ def export_tables(output, tables, ablation):
             text.extend(
                 [
                     "The number after @ is the anchor count. L3 keeps its spatial centers fixed. L4 starts identically and fits the center coordinates. Each cache has 128 rows. B0 has no anchors and is shared by both comparisons.",
+                    "",
+                ]
+            )
+        if name == "row_budget":
+            text.extend(
+                [
+                    "This post hoc comparison adds only S3 at 128 anchors. The two 512-anchor caches also evaluate 128 rows. Other results reuse the landmark cohort. The number after @ denotes surface anchors.",
                     "",
                 ]
             )

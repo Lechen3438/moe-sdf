@@ -15,6 +15,7 @@ from moe_sdf.evidence import (
     CENTER_CONTRASTS,
     CONTROL_CONTRASTS,
     REPLICATION_CONTRASTS,
+    ROW_CONTRASTS,
     SUBSET_CONTRASTS,
     TIME_CONTRASTS,
     anchor_tables,
@@ -23,6 +24,7 @@ from moe_sdf.evidence import (
     center_labels,
     check_curve,
     comparisons,
+    deployment_fits,
     deployment_table,
     fitted_summary,
     grid_contrasts,
@@ -33,6 +35,7 @@ from moe_sdf.evidence import (
     packed_summary,
     rank_tables,
     routing_summary,
+    row_budget_controls,
     sampler_summary,
     scale_summary,
     scaling_summary,
@@ -473,6 +476,20 @@ def check_centers(root, history, previous):
             check(len(rows) == 420, "Incomplete landmark experiment")
             check_packed(root, rows, history, name)
             labeled = center_labels(rows)
+            extra = verify_matrix(root, "row_budget")
+            verify_history("row_budget", history, extra)
+            compact = row_budget_controls(rows, extra)
+            check(
+                len(extra) == 60
+                and len(compact) == 300
+                and all(r["config"]["k"] == 128 and r["model"] == "S3" for r in extra),
+                "Incomplete row-matched exact control",
+            )
+            check_csv(root / "row_budget_summary.csv", summary(compact, extended=True))
+            check_csv(
+                root / "row_budget_paired.csv",
+                comparisons(compact, ROW_CONTRASTS, projected=False),
+            )
         else:
             check(
                 len(rows) == 40
@@ -657,17 +674,20 @@ def check_grids(root, name, count, source):
 def check_fitted_time(root, history):
     source = read(root / "fitted_inference.json")
     measured = source["rows"]
-    truth = {r["key"]: r for r in read(root / "centers.json")["runs"] if r["seed"] == 0}
+    runs = deployment_fits(
+        read(root / "centers.json")["runs"], read(root / "row_budget.json")["runs"]
+    )
+    truth = {r["key"]: r for r in runs if r["seed"] == 0}
     target = {(k, b, g) for k in truth for b in (1, 1024) for g in (True, False)}
     check(
-        source["source"] == "centers"
+        source["source"] == ["centers", "row_budget"]
         and source["seed"] == 0
         and source["dtype"] == "float32"
         and source["config"]
         == dict(
             batches=[1, 1024], threads=1, warmup=5, repeats=21, device="cpu", chunk=2048
         )
-        and len(measured) == 560
+        and len(measured) == 640
         and {(r["key"], r["batch"], r["gradient"]) for r in measured} == target,
         "Missing fitted-field timing cells or invalid settings",
     )
@@ -679,7 +699,8 @@ def check_fitted_time(root, history):
             "B0" if mid == "B0" else f"{mid}{'P' if mid.startswith('L') else ''}@{k}"
         )
         check(
-            r["best_sha256"] == history["centers"]["runs"][key]["best_sha256"]
+            r["best_sha256"]
+            == history[fit["study"]]["runs"][fit["source_key"]]["best_sha256"]
             and r["model"] == label
             and r["id"] == fit["id"]
             and r["hot_bytes"]
@@ -699,7 +720,7 @@ def check_fitted_time(root, history):
         list(truth.values()), read(root / "centers_export.json")["rows"], table
     )
     check(
-        len(deployed) == 7 and all(r["designs"] == 20 for r in deployed),
+        len(deployed) == 8 and all(r["designs"] == 20 for r in deployed),
         "Wrong deployment sample",
     )
     check_csv(root / "deployment.csv", deployed)

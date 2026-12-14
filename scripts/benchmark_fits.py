@@ -12,7 +12,7 @@ from moe_sdf.benchmark import batch_query, measure
 from moe_sdf.config import config
 from moe_sdf.data import digest, save_json
 from moe_sdf.diagnostics import inference_model
-from moe_sdf.evidence import group
+from moe_sdf.evidence import deployment_fits, group
 from moe_sdf.training import environment, get_data, restore
 
 
@@ -81,19 +81,22 @@ def main():
     if settings["device"] != "cpu" or settings["threads"] != 1:
         raise ValueError("Use one CPU thread for the fitted-field timing control")
     torch.set_num_threads(1)
-    fits = json.loads(Path("results/centers.json").read_text())["runs"]
+    fits = deployment_fits(
+        json.loads(Path("results/centers.json").read_text())["runs"],
+        json.loads(Path("results/row_budget.json").read_text())["runs"],
+    )
     batches = group([r for r in fits if r["seed"] == 0], "id")
     output = dict(
         config=settings,
-        source="centers",
+        source=["centers", "row_budget"],
         seed=0,
         environment=environment(),
         dtype="float32",
         inputs="Midpoint systematic sample from the same held-out coordinates per design.",
         rows=[],
     )
-    if len(batches) != 20 or any(len(v) != 7 for v in batches.values()):
-        raise ValueError("Expected seven seed-0 models on each of 20 designs")
+    if len(batches) != 20 or any(len(v) != 8 for v in batches.values()):
+        raise ValueError("Expected eight seed-0 models on each of 20 designs")
     for index, rows in enumerate(batches.values()):
         start = index % len(rows)
         for row in rows[start:] + rows[:start]:
