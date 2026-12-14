@@ -1,0 +1,3 @@
+extends: modulation_dev
+gate_lr_scale: 5.0
+models: [D0, MI, MP, MA, MAP]

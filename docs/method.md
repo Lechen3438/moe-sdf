@@ -40,7 +40,7 @@ The follow-up S3 uses the same K trainable scales and group learning rate as S2.
 
 ### Pluggable routers in spacing units
 
-The [router module](../src/moe_sdf/modulation.py) computes $a(x)=\operatorname{softmax}_j(q^\top k_j/\tau-\varphi_j(x)+m_j(x))$ for conditional experts with exact softmax. Its lengths are multiples of $r_K$, the median distance from an anchor to its nearest other anchor. A scale is $\ell=\ell_{\min}+\operatorname{softplus}(\rho)$ with $\ell_{\min}=0.1\,r_K$, or a sigmoid between two bounds when a maximum is set. These variants have no separate learning rate for the scales.
+The [router module](../src/moe_sdf/modulation.py) computes $a(x)=\operatorname{softmax}_j(q^\top k_j/\tau-\varphi_j(x)+m_j(x))$ for conditional experts with exact softmax. Its lengths are multiples of $r_K$, the median distance from an anchor to its nearest other anchor. A scale is $\ell=\ell_{\min}+\operatorname{softplus}(\rho)$ with $\ell_{\min}=0.1\,r_K$, or a sigmoid between two bounds when a maximum is set. These variants use the base learning rate for the scales unless `gate_lr_scale` is set, as in [modulation_rate.yaml](../configs/experiments/modulation_rate.yaml).
 
 | ID | Penalty $\varphi_j$ | Initial scale |
 |---|---|---|

@@ -443,3 +443,23 @@ def test_router_fit_reloads_and_writes_diagnostics(tmp_path, monkeypatch, name):
     if name == "I0":
         first = torch.load(where / "last.pt", weights_only=True)["curve"]
         assert first[0]["mae"] == first[-1]["mae"]
+
+
+@pytest.mark.parametrize("name,count", [("MI", 1), ("MAP", 2), ("MF", 0), ("MM", 0)])
+def test_scale_learning_rate_group(tmp_path, monkeypatch, name, count):
+    """CON-03: a scale learning-rate multiplier applies only when configured."""
+    c = config("configs/experiments/smoke.yaml")
+    c.update(id="sphere", dataset="synthetic", model=name, seed=0, steps=2, validate=2)
+    c = model_config(dict(c, gate_lr_scale=5.0))
+    monkeypatch.chdir(tmp_path)
+    prepare("synthetic", None, None, c["data"])
+    fit(c, Path("fast"))
+    groups = torch.load("fast/last.pt", weights_only=True)["optimizer"]["param_groups"]
+    if count:
+        assert [len(g["params"]) for g in groups][1] == count
+        assert groups[1]["initial_lr"] == 5 * groups[0]["initial_lr"]
+    else:
+        assert len(groups) == 1
+    fit(dict(c, gate_lr_scale=1.0), Path("base"))
+    base = torch.load("base/last.pt", weights_only=True)["optimizer"]["param_groups"]
+    assert len(base) == 1
