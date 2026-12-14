@@ -176,18 +176,23 @@ def fit(c: dict, directory: Path, resume=True):
     vx, vy = x[val], y[val]
     x, y = x[train], y[train]
     lr_scale = float(c.get("gate_lr_scale", 1.0))
-    if (
-        lr_scale != 1.0
-        and getattr(model, "rho", None) is not None
-        and model.rho.requires_grad
-    ):
+    # Built-in gates keep their scale in rho. Routers hold one or two scales.
+    scale_names = {"rho", "router.rho", "router.rho_t", "router.rho_n"}
+    scales = [
+        param
+        for name, param in model.named_parameters()
+        if name in scale_names and param.requires_grad
+    ]
+    if lr_scale != 1.0 and scales:
         base_params = [
-            param for name, param in model.named_parameters() if name != "rho"
+            param
+            for name, param in model.named_parameters()
+            if name not in scale_names or not param.requires_grad
         ]
         optimizer = torch.optim.Adam(
             [
                 {"params": base_params, "lr": c["lr"]},
-                {"params": [model.rho], "lr": c["lr"] * lr_scale},
+                {"params": scales, "lr": c["lr"] * lr_scale},
             ]
         )
     else:

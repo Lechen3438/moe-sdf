@@ -81,6 +81,8 @@ def main():
             "centers",
             "sensitivity",
             "row_budget",
+            "modulation_dev",
+            "modulation_rate",
             *ORIGINAL,
             *INDEPENDENT,
             "resolution",

@@ -11,7 +11,7 @@ def config(path):
     overrides = yaml.safe_load(Path(path).read_text())
     if "extends" in overrides:
         c = config(Path(path).with_name(overrides.pop("extends") + ".yaml"))
-    unknown = overrides.keys() - c.keys() - {"lr_schedule", "model_lrs"}
+    unknown = overrides.keys() - c.keys() - {"lr_schedule", "model_lrs", "modulation"}
     if unknown:
         raise ValueError(f"Unknown options: {unknown}")
     c.update(overrides)
@@ -27,6 +27,8 @@ def config(path):
             or any("lr" in axis for axis in c["sweep"].values())
         ):
             raise ValueError("Each model needs one positive fixed learning rate")
+    if "modulation" in c and not isinstance(c["modulation"], dict):
+        raise ValueError("Expected a mapping of router options for modulation")
     policy = c.get("lr_schedule", "steps")
     if policy not in ("elapsed", "steps"):
         raise ValueError("Select steps or elapsed for lr_schedule")

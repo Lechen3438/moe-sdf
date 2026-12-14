@@ -1,8 +1,10 @@
 """Coordinate MLP, conditional experts and separable fields."""
 
 import math
+from pathlib import Path
 
 import torch
+import yaml
 from torch import Tensor, nn
 from torch.nn import functional as F
 
@@ -14,6 +16,21 @@ from .attention import (
     make_omega,
     query_terms,
 )
+from .modulation import ModulatedAttention
+
+# Routers from configs/attention, in units of the median anchor spacing r_K.
+# Values are a preset file and options applied on top of it.
+MODULATED = {
+    "MI": ("modulated_iso", {}),
+    "MF": ("modulated_iso_fixed", {}),
+    "MP": ("modulated_isope", {}),
+    "MA": ("modulated_aniso", {}),
+    "MAP": ("modulated_aniso", {"per_expert": True}),
+    "MM": ("modulated_iso", {"mode": "mono_mlp"}),
+    "MK": ("modulated_iso_topk16", {}),
+    # Zero-training reference: fixed Gaussian blend of tangent planes (IMLS).
+    "I0": ("modulated_iso_fixed", {}),
+}
 
 
 def network(inputs: int, width: int, depth: int, out: int):
@@ -58,6 +75,16 @@ class MoE(Field):
         self.gate_kernel = c.get("gate_kernel", "gaussian")
         self.gate_power = float(c.get("gate_power", 1.0))
         self.feature_type = c.get("feature_type", "iid")
+        modulation = c.get("modulation")
+        # The planes-only reference drops the content score and the residual.
+        self.planes_only = bool(c.get("planes_only", False))
+        if modulation is not None and (kind != "conditional_softmax" or gate != "none"):
+            raise ValueError(
+                "Pluggable routers support exact conditional experts without "
+                "a second built-in gate"
+            )
+        if self.planes_only and modulation is None:
+            raise ValueError("The planes-only reference requires a distance router")
         if (
             self.tau <= 0
             or not 0 < self.floor < c["ell"]
@@ -83,6 +110,10 @@ class MoE(Field):
         d, w = c["query"], c["width"]
         self.query = network(3, w, 2, d)
         self.keys = nn.Parameter(torch.randn(len(p), d) * 0.05)
+        self.router = None
+        if modulation is not None:
+            self.router = ModulatedAttention(d, **modulation)
+            self.router.set_experts(self.p, self.n)
         if gate == "none":
             self.rho = None
         elif self.gate_mode == "shared":
@@ -181,6 +212,9 @@ class MoE(Field):
             raw = query_terms(self, x, offset) @ keys.T
             denom = raw.sum(1, keepdim=True)
             a = raw / denom.clamp_min(self.eps)
+        elif self.router is not None:
+            q = self.query(x)
+            a = self.router(x, q * 0 if self.planes_only else q, self.keys, self.tau)
         else:
             logits = self.query(x) @ self.keys.T / self.tau
             if self.ell is not None:
@@ -210,6 +244,8 @@ class MoE(Field):
                     2,
                 )
                 residual = self.residual(inputs).squeeze(-1)
+                if self.planes_only:
+                    residual = residual * 0
             else:
                 residual = basis @ self.u[sl].T
             if self.tangent:
@@ -265,7 +301,20 @@ def model_config(c):
             range(4, 1025),
             key=lambda w: abs(5 * w + 1 + (depth - 1) * w * (w + 1) - target),
         )
-    if name in ("B1", "D0", "D1", "DC", "DF", "SR"):
+    if name in MODULATED:
+        # Read the preset once. Resolved settings restore from any directory.
+        if "planes_only" not in cfg:
+            preset, extra = MODULATED[name]
+            options = yaml.safe_load(
+                Path("configs/attention", preset + ".yaml").read_text()
+            )
+            cfg["modulation"] = {**options, **extra, **(cfg.get("modulation") or {})}
+            cfg["planes_only"] = name == "I0"
+    else:
+        # Router options in a mixed experiment apply to the router models only.
+        cfg.pop("modulation", None)
+        cfg.pop("planes_only", None)
+    if name in ("B1", "D0", "D1", "DC", "DF", "SR", *MODULATED):
         cfg["sampler"] = "random"
     elif name in ("P0", "SF"):
         cfg["sampler"] = "fps"
@@ -319,6 +368,7 @@ def make(c, p=None, n=None):
         "L2I",
         "L3",
         "L4",
+        *MODULATED,
     )
     if name not in valid:
         raise ValueError(f"Unknown model ID: {name}")
@@ -326,7 +376,7 @@ def make(c, p=None, n=None):
     kind = {"S": "separable_softmax", "L": "linear"}.get(name[0], "conditional_softmax")
     gate = (
         "none"
-        if name in ("B1", "S0", "L0")
+        if name in ("B1", "S0", "L0", *MODULATED)
         else ("fixed" if name in ("DF", "SFix") else "learned")
     )
     return MoE(cfg, p, n, kind, gate)

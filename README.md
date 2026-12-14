@@ -2,7 +2,7 @@
 
 **Data Mining · Problem 2** asks how well a mixture of local experts can represent a known surface. We fit a separate signed distance field to each object and measure its error at held-out coordinates.
 
-[Measured tables](reports/tables.md) · [Model definitions](docs/method.md) · [Experiment guide](docs/experiments.md) · [Run ledger](results/run_plan.json) · [Limitations](docs/limitations.md)
+[Measured tables](reports/tables.md) · [Model definitions](docs/method.md) · [Distance modulation](docs/modulation.md) · [Experiment guide](docs/experiments.md) · [Run ledger](results/run_plan.json) · [Limitations](docs/limitations.md)
 
 ## How much do local experts improve on a regular network?
 
