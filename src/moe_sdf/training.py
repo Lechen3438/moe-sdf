@@ -3,6 +3,7 @@
 import hashlib
 import importlib.metadata
 import json
+import math
 import os
 import platform
 import sys
@@ -13,7 +14,7 @@ import numpy as np
 import torch
 from torch.nn.functional import cosine_similarity
 
-from .data import digest, save_json
+from .data import AUDITED_DATASETS, digest, save_json
 from .models import make, model_config
 from .sampling import audit_sampling
 
@@ -42,8 +43,10 @@ def get_data(c):
         raise ValueError("Prepared query settings differ from the run configuration")
     if a["meta"]["id"] != c["id"]:
         raise ValueError("Prepared shape ID differs from the run configuration")
-    if c["dataset"] == "thingi10k_confirm" and not a["meta"].get("sign_audit"):
-        raise ValueError("The confirmation cohort requires audited signs. Prepare data again.")
+    if c["dataset"] in AUDITED_DATASETS and not a["meta"].get("sign_audit"):
+        raise ValueError(
+            "The confirmation cohort requires audited signs. Prepare data again."
+        )
     if (
         c["dataset"] != "synthetic"
         and digest(Path("manifests") / (c["dataset"] + ".json"))
@@ -136,6 +139,16 @@ def restore(path, device="cpu"):
     return m.to(device).eval().requires_grad_(False), c
 
 
+def elapsed_update(optimizer, c, elapsed):
+    """Apply a shared cosine decay by elapsed budget fraction, preserving group scales."""
+    ratio = min(1.0, elapsed / c["seconds"])
+    floor = float(c["eta_min"])
+    for group in optimizer.param_groups:
+        group["lr"] = (
+            floor + (group["initial_lr"] - floor) * (1 + math.cos(math.pi * ratio)) / 2
+        )
+
+
 def fit(c: dict, directory: Path, resume=True):
     c = model_config(c)
     directory.mkdir(parents=True, exist_ok=True)
@@ -177,8 +190,16 @@ def fit(c: dict, directory: Path, resume=True):
     elapsed, step, curve, best_mae = 0.0, 0, [], float("inf")
     if last.exists() and resume:
         state = torch.load(last, map_location="cpu", weights_only=True)
-        if model_config(state["config"]) != c or state["source"] != a["meta"]["sha256"]:
+        if (
+            model_config(state["config"]) != c
+            or state["source"] != a["meta"]["sha256"]
+            or state.get("manifest", a["meta"]["manifest"]) != a["meta"]["manifest"]
+        ):
             raise ValueError("Resume inputs differ. Use a new experiment name.")
+        if not best.exists():
+            raise ValueError(
+                "Resume requires both last.pt and the validation-selected best.pt"
+            )
         model.load_state_dict(state["weights"])
         optimizer.load_state_dict(state["optimizer"])
         schedule.load_state_dict(state["scheduler"])
@@ -204,7 +225,13 @@ def fit(c: dict, directory: Path, resume=True):
         torch.cuda.reset_peak_memory_stats()
     sync(device)
     start = perf_counter() - elapsed
+    by_time = c.get("lr_schedule") == "elapsed"
+    if by_time:
+        period = c["seconds"] / math.ceil(c["steps"] / c["validate"])
+        next_check = (math.floor(elapsed / period) + 1) * period
     while step < c["steps"] and (c["seconds"] is None or elapsed < c["seconds"]):
+        if by_time:
+            elapsed_update(optimizer, c, elapsed)
         optimizer.zero_grad(set_to_none=True)
         value = loss(model, x, y, p, n, c, rng)
         value.backward()
@@ -212,13 +239,15 @@ def fit(c: dict, directory: Path, resume=True):
             model.parameters(), float("inf"), error_if_nonfinite=True
         )
         optimizer.step()
-        schedule.step()
+        if not by_time:
+            schedule.step()
         step += 1
         if c["seconds"] is not None:
             sync(device)
             elapsed = perf_counter() - start
+        due = elapsed >= next_check if by_time else step % c["validate"] == 0
         if (
-            step % c["validate"]
+            not due
             and step < c["steps"]
             and (c["seconds"] is None or elapsed < c["seconds"])
         ):
@@ -241,13 +270,19 @@ def fit(c: dict, directory: Path, resume=True):
             )
         sync(device)
         elapsed = perf_counter() - start
+        if by_time:
+            next_check = (math.floor(elapsed / period) + 1) * period
         curve.append(
             dict(
                 step=step, seconds=elapsed, loss=float(value.detach()), mae=mae, ell=ell
             )
         )
         entry = dict(
-            config=c, weights=model.state_dict(), step=step, source=a["meta"]["sha256"]
+            config=c,
+            weights=model.state_dict(),
+            step=step,
+            source=a["meta"]["sha256"],
+            manifest=a["meta"]["manifest"],
         )
         if mae < best_mae:
             best_mae = mae

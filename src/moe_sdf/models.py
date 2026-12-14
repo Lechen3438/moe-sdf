@@ -74,7 +74,9 @@ class MoE(Field):
             "adaptive",
         )
         if self.feature_type == "landmark" and (
-            kind == "conditional_softmax" or gate == "none" or self.per_expert_gate
+            kind == "conditional_softmax"
+            or gate == "none"
+            or self.per_expert_gate
             or self.gate_kernel != "gaussian"
         ):
             raise ValueError("Spatial landmarks require one shared Gaussian bandwidth")
@@ -264,7 +266,12 @@ def model_config(c):
         cfg["sampler"] = "fps"
     elif name == "P1":
         cfg["sampler"] = "geometry"
-    if name in ("D1", "DC", "S2", "L2", "L2I"):
+    if name == "SNoPlane":
+        cfg["tangent"] = False
+    if name == "S3":
+        # Same independent scales and optimizer as S2, initialized equally.
+        cfg["gate_mode"] = "per_expert"
+    if name in ("D1", "DC", "S2", "S3", "L2", "L2I"):
         if cfg.get("gate_mode", "shared") == "shared":
             cfg["gate_mode"] = "adaptive"
         if cfg.get("gate_lr_scale", 1.0) == 1.0:
@@ -295,6 +302,9 @@ def make(c, p=None, n=None):
         "S0",
         "S1",
         "S2",
+        "S3",
+        "SFix",
+        "SNoPlane",
         "SR",
         "SF",
         "L0",
@@ -311,6 +321,6 @@ def make(c, p=None, n=None):
     gate = (
         "none"
         if name in ("B1", "S0", "L0")
-        else ("fixed" if name == "DF" else "learned")
+        else ("fixed" if name in ("DF", "SFix") else "learned")
     )
     return MoE(cfg, p, n, kind, gate)

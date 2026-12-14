@@ -5,7 +5,7 @@ import traceback
 from pathlib import Path
 
 from .config import config
-from .data import digest, save_json
+from .data import AUDITED_DATASETS, digest, save_json
 from .evaluation import evaluate
 from .models import model_config
 from .training import fit
@@ -75,13 +75,19 @@ def run(path, dry=False, shard=0, parts=1, device=None):
         )
         if record.exists():
             saved = json.loads(record.read_text())
+            # Historical runs predate manifest fingerprints. Confirmation jobs
+            # require the recorded fingerprint even if all model options match.
+            manifest = manifests[cfg["dataset"]]
+            fallback = None if cfg["dataset"] in AUDITED_DATASETS else manifest
             matches = (
                 bool(saved.get("config"))
                 and model_config(saved["config"]) == cfg
-                and saved.get("manifest_sha256", manifests[cfg["dataset"]]) == manifests[cfg["dataset"]]
+                and saved.get("manifest_sha256", fallback) == manifest
             )
             if not dry and not matches and saved["status"] == "complete":
-                raise ValueError(f"Preserving incompatible results at {directory}. Use a new experiment name.")
+                raise ValueError(
+                    f"Preserving incompatible results at {directory}. Use a new experiment name."
+                )
             if matches and saved["status"] == "complete":
                 row = saved
             elif dry and matches and saved["status"] == "failed":

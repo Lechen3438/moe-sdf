@@ -1,0 +1,4 @@
+# Source manifests are hashed byte-for-byte during preparation and replay.
+manifests/*.json text eol=lf
+# Keep the generated per-fit JSON out of the default code-review diff.
+results/*.json linguist-generated=true

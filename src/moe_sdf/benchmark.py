@@ -1,6 +1,7 @@
 """Measure frozen query and derivative costs separately from construction."""
 
 import gc
+import io
 import threading
 import time
 from pathlib import Path
@@ -10,9 +11,10 @@ import numpy as np
 import psutil
 import torch
 
-from .attention import FrozenField, make_omega
+from .attention import make_omega, pack_softmax
 from .data import save_json
-from .models import make
+from .diagnostics import inference_model
+from .models import make, model_config
 from .training import environment, gradient, restore, sync
 
 
@@ -60,26 +62,85 @@ def measure(fn, c):
     )
 
 
+def batch_query(hot, x, grad, chunk):
+    """Use the same chunks, input coordinates and output assembly for each method."""
+    chunks = x.split(chunk) if len(x) > chunk else (x,)
+    if grad:
+        values = [gradient(hot(z), z) for z in chunks]
+    else:
+        with torch.no_grad():
+            values = [hot(z) for z in chunks]
+    return values[0] if len(values) == 1 else torch.cat(values)
+
+
+def crossover(cache, exact):
+    """Break-even batch count under the same sampling and training setup."""
+    gain = exact["median_s"] - cache["median_s"]
+    if gain <= 0:
+        return None
+    return max(0.0, cache["build_s"] - exact["build_s"]) / gain
+
+
 def benchmark(c, name):
     torch.set_num_threads(c["threads"])
-    torch.manual_seed(0)
     device = c["device"]
+    # Archived benchmark configs inherit an unfiltered list of training models.
+    # Explicitly configured inference studies benchmark their named variants.
+    models = list(c["models"])
+    if any(m[0] not in ("B", "S", "L") or m == "B1" for m in models):
+        models = ["S1", "L1"]
+    queries = {
+        b: (
+            torch.rand((b, 3), generator=torch.Generator().manual_seed(207 + b)) * 2 - 1
+        ).to(device)
+        for b in c["batches"]
+    }
     rows = []
-    report = dict(config=c, environment=environment(), rows=rows)
-    for k in c["counts"]:
-        n = torch.nn.functional.normalize(torch.randn(k, 3))
-        for mid in ["L1", "S1"]:
-            model = (
-                make(dict(c, model=mid), 0.9 * n, n)
-                .to(device)
-                .eval()
-                .requires_grad_(False)
-            )
-            build = 0.0
-            hot = model
-            if mid == "L1":
-                build = measure(model.build_cache, c)["median_s"]
-                hot = FrozenField(model)
+    report = dict(
+        config=c,
+        models=models,
+        environment=environment(),
+        dtype="float32",
+        inputs="Shared uniform cube queries and unit normals on radius-0.9 spheres.",
+        rows=rows,
+    )
+    target = Path("results") / f"{name}.json"
+    for index, k in enumerate(c["counts"]):
+        n = torch.nn.functional.normalize(
+            torch.randn((k, 3), generator=torch.Generator().manual_seed(19))
+        )
+        # Rotate evaluation order to avoid systematically timing one family first.
+        start = index % len(models)
+        for mid in models[start:] + models[:start]:
+            regular = mid in ("B0", "BM")
+            if regular and k != c["k"]:
+                continue
+            torch.manual_seed(0)
+            cfg = model_config(dict(c, model=mid, k=k))
+            model = make(cfg, 0.9 * n, n).to(device).eval().requires_grad_(False)
+            if regular:
+                build = 0.0
+                cold = 0.0
+            else:
+                build_fn = (
+                    model.build_cache
+                    if model.kind == "linear"
+                    else lambda m=model: pack_softmax(m)
+                )
+                build = measure(build_fn, c)["median_s"]
+                cold = measure(lambda m=model: inference_model(m), c)["median_s"]
+            hot = inference_model(model)
+            stream = io.BytesIO()
+            torch.save(hot, stream)
+            blob = stream.getvalue()
+
+            # Only deserialize the in-memory bytes just produced by this process.
+            def load_snapshot(data=blob):
+                return torch.load(
+                    io.BytesIO(data), map_location=device, weights_only=False
+                )
+
+            load = measure(load_snapshot, c)["median_s"]
             for b in c["batches"]:
                 for grad in (False, True):
                     row = dict(
@@ -88,46 +149,46 @@ def benchmark(c, name):
                         model=mid,
                         gradient=grad,
                         build_s=build,
+                        freeze_s=cold,
+                        load_s=load,
+                        snapshot_bytes=len(blob),
                         full_bytes=sum(t.nbytes for t in model.state_dict().values()),
                         hot_bytes=sum(t.nbytes for t in hot.state_dict().values()),
                     )
                     try:
-                        x = torch.rand(b, 3, device=device) * 2 - 1
-
-                        def query(x=x, grad=grad, hot=hot):
-                            if grad:
-                                return torch.cat(
-                                    [
-                                        gradient(hot(z), z)
-                                        for z in x.requires_grad_().split(c["chunk"])
-                                    ]
-                                )
-                            with torch.no_grad():
-                                return hot(x)
-
-                        row.update(measure(query, c))
+                        x = queries[b].detach().requires_grad_(grad)
+                        row.update(
+                            measure(
+                                lambda h=hot, z=x, g=grad: batch_query(
+                                    h, z, g, c["chunk"]
+                                ),
+                                c,
+                            )
+                        )
                         row["points_s"] = b / row["median_s"]
                     except (MemoryError, torch.OutOfMemoryError) as exc:
                         row["error"] = str(exc)
                     rows.append(row)
                     print(k, b, mid, grad, row.get("median_s"), flush=True)
-                    save_json(Path("results") / f"{name}.json", report)
+            save_json(target, report)
+            del hot, model
             gc.collect()
+    timings = {
+        (r["model"], r["k"], r["batch"], r["gradient"]): r
+        for r in rows
+        if "error" not in r
+    }
     for row in rows:
-        if row["model"] != "L1" or "error" in row:
+        if not row["model"].startswith("L") or "error" in row:
             continue
-        match = next(
-            r
-            for r in rows
-            if r["k"] == row["k"]
-            and r["batch"] == row["batch"]
-            and r["gradient"] == row["gradient"]
-            and r["model"] == "S1"
-        )
-        if "error" not in match:
-            gain = match["median_s"] - row["median_s"]
-            row["break_even_batches"] = row["build_s"] / gain if gain > 0 else None
-    save_json(Path("results") / f"{name}.json", report)
+        base = {"L0": "S0", "L2": "S2", "L2I": "S2"}.get(row["model"], "S1")
+        ref = timings.get((base, row["k"], row["batch"], row["gradient"]))
+        if ref:
+            row["reference"] = base
+            row["speedup"] = ref["median_s"] / row["median_s"]
+            row["break_even_batches"] = crossover(row, ref)
+    save_json(target, report)
+    return rows
 
 
 @torch.no_grad()

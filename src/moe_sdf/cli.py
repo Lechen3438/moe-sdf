@@ -8,19 +8,23 @@ from pathlib import Path
 from .benchmark import approximation, benchmark
 from .config import config
 from .data import ADAPTERS, prepare
-from .evaluation import evaluate, extract
+from .diagnostics import frozen_sweep, inference_model, rescore_resolution
+from .evaluation import bound_grid, evaluate, grid_radius, mesh_from_grid, sample_grid
 from .matrix import run
-from .training import environment, fit, restore
+from .training import environment, fit, get_data, restore
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor")
+    sub.add_parser("frozen-sweep")
     for name in [
         "smoke",
         "train",
         "run-matrix",
+        "resolution",
+        "box-grid",
         "benchmark",
         "prepare",
         "evaluate",
@@ -50,10 +54,11 @@ def main():
             p.add_argument("--model", required=True)
             p.add_argument("--seed", type=int, default=0)
             p.add_argument("--resume", action="store_true")
-        if name == "run-matrix":
-            p.add_argument("--dry-run", action="store_true")
+        if name in ("resolution", "box-grid", "run-matrix"):
             p.add_argument("--shard", type=int, default=0)
             p.add_argument("--parts", type=int, default=1)
+        if name == "run-matrix":
+            p.add_argument("--dry-run", action="store_true")
         if name in ("evaluate", "export-mesh", "approximation"):
             p.add_argument("--checkpoint", type=Path, required=True)
         if name == "evaluate":
@@ -61,12 +66,34 @@ def main():
                 "--split", default="test", choices=["train", "validation", "test"]
             )
         if name == "export-mesh":
+            p.add_argument(
+                "--box-bound",
+                action="store_true",
+                help="Intersect with the known input bounding box",
+            )
+            p.add_argument(
+                "--box-grid",
+                action="store_true",
+                help="Apply the box bound and sample a padded per-axis grid",
+            )
             p.add_argument("--resolution", type=int, default=256)
             p.add_argument("--output", type=Path, default=Path("reconstruction.ply"))
         if name == "summarize":
+            p.add_argument(
+                "--examples",
+                action="store_true",
+                help="Render qualitative diagnostics from local data and checkpoints",
+            )
+            p.add_argument(
+                "--archive-plots",
+                action="store_true",
+                help="Also rebuild historical charts",
+            )
             p.add_argument("--results-root", type=Path, default=Path("results"))
             p.add_argument("--output", type=Path, default=Path("reports"))
     args = parser.parse_args()
+    if hasattr(args, "parts") and not 0 <= args.shard < args.parts:
+        parser.error("Require 0 <= shard < parts")
     if hasattr(args, "config"):
         c = config(args.config)
         if getattr(args, "device", None):
@@ -107,9 +134,14 @@ def main():
                 for r in rows
             ):
                 raise SystemExit("Smoke checks failed")
-            from .report import summarize
+            from .evidence import summary
+            from .report import export_tables, write_csv
 
-            summarize(Path("results"), Path("reports"))
+            table = summary(rows)
+            write_csv(Path("results") / f"{Path(args.config).stem}_summary.csv", table)
+            folder = Path("output") / "smoke"
+            folder.mkdir(parents=True, exist_ok=True)
+            export_tables(folder, {"smoke": table}, [])
         case "train":
             c.update(
                 id=args.shape_id, dataset=args.dataset, model=args.model, seed=args.seed
@@ -123,8 +155,6 @@ def main():
                 )
             )
         case "run-matrix":
-            if not 0 <= args.shard < args.parts:
-                parser.error("Require 0 <= shard < parts")
             rows = run(args.config, args.dry_run, args.shard, args.parts, args.device)
             if any(r["status"] == "failed" for r in rows):
                 raise SystemExit("One or more runs failed")
@@ -136,8 +166,28 @@ def main():
                 )
             )
         case "export-mesh":
+            import numpy as np
+            import torch
+
+            if args.resolution < 2:
+                parser.error("Resolution must be at least two")
             m, c = restore(args.checkpoint, args.device or "cpu")
-            extract(m, args.resolution, c["chunk"]).export(args.output)
+            torch.set_num_threads(c["threads"])
+            half = None
+            if args.box_bound or args.box_grid:
+                half = (np.ptp(get_data(c)["vertices"], axis=0) / 2).astype("f")
+            radius = grid_radius(half) if args.box_grid else None
+            field = sample_grid(inference_model(m), args.resolution, c["chunk"], radius)
+            if half is not None:
+                field = bound_grid(field, half, radius)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            mesh_from_grid(field, radius).export(args.output)
+        case "resolution" | "box-grid":
+            rescore_resolution(
+                args.shard, args.parts, args.device or "cpu", args.action == "box-grid"
+            )
+        case "frozen-sweep":
+            frozen_sweep()
         case "benchmark":
             benchmark(c, Path(args.config).stem)
         case "approximation":
@@ -145,7 +195,12 @@ def main():
         case "summarize":
             from .report import summarize
 
-            summarize(args.results_root, args.output)
+            summarize(
+                args.results_root,
+                args.output,
+                archive_plots=args.archive_plots,
+                examples=args.examples,
+            )
 
 
 if __name__ == "__main__":

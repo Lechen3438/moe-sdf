@@ -29,7 +29,7 @@ def predict(model, x, chunk):
     )
 
 
-def sample_grid(model, resolution: int, chunk: int):
+def sample_grid(model, resolution: int, chunk: int, radius=None):
     # Stream coordinates to keep only the scalar grid resident.
     field = np.empty(resolution**3, dtype="f")
     for i in range(0, len(field), chunk):
@@ -39,11 +39,13 @@ def sample_grid(model, resolution: int, chunk: int):
             * (2 / (resolution - 1))
             - 1
         )
+        if radius is not None:
+            x *= radius
         field[ids] = predict(model, x, chunk)
     return field.reshape((resolution,) * 3)
 
 
-def mesh_from_grid(field):
+def mesh_from_grid(field, radius=None):
     resolution = field.shape[0]
     if not np.isfinite(field).all() or not field.min() < 0 < field.max():
         raise ValueError("Invalid field or missing zero crossing")
@@ -54,7 +56,10 @@ def mesh_from_grid(field):
         gradient_direction="descent",
         allow_degenerate=False,
     )
-    return trimesh.Trimesh(v - 1, f, process=False)
+    vertices = v - 1
+    if radius is not None:
+        vertices = vertices * radius
+    return trimesh.Trimesh(vertices, f, process=False)
 
 
 def extract(model, resolution: int, chunk: int):
@@ -67,15 +72,24 @@ def box_distance(x, half_extent):
     return np.linalg.norm(d.clip(min=0), axis=-1) + d.max(axis=-1).clip(max=0)
 
 
-def bound_grid(field, half_extent):
+def grid_radius(half_extent):
+    """Sample the known box plus 10% padding along every axis of normalized space."""
+    half = np.asarray(half_extent)
+    if half.shape != (3,) or not np.all((half > 0) & (half < 1)):
+        raise ValueError("Expected three positive half-extents inside the unit cube")
+    return np.minimum(1.0, 1.1 * half)
+
+
+def bound_grid(field, half_extent, radius=None):
     # Process one plane at a time so the optional projection scales to large grids.
     axis = np.linspace(-1, 1, len(field), dtype=field.dtype)
     points = np.empty((len(axis), len(axis), 3), dtype=field.dtype)
-    points[..., 1] = axis[:, None]
-    points[..., 2] = axis
+    span = (1.0, 1.0, 1.0) if radius is None else radius
+    points[..., 1] = axis[:, None] * span[1]
+    points[..., 2] = axis * span[2]
     out = np.empty_like(field)
     for i, coord in enumerate(axis):
-        points[..., 0] = coord
+        points[..., 0] = coord * span[0]
         np.maximum(field[i], box_distance(points, half_extent), out=out[i])
     return out
 
@@ -171,10 +185,10 @@ def query_metrics(pred, y, volume_pred, truth):
     return out
 
 
-def score_grid(grid, gt, c, output, started):
+def score_grid(grid, gt, c, output, started, radius=None):
     result = {}
     try:
-        mesh = mesh_from_grid(grid)
+        mesh = mesh_from_grid(grid, radius)
         result["mesh_s"] = perf_counter() - started
         mesh.export(output)
         result.update(mesh_metrics(gt, mesh, c["id"], c["surface_points"]))
@@ -197,7 +211,10 @@ def evaluate(path: Path, split="test", device="cpu"):
         "geometry_bytes": model.p.nbytes * 2 if hasattr(model, "p") else 0,
     }
     hot = model
-    if getattr(model, "kind", None) == "separable_softmax" and model.gate_kernel == "gaussian":
+    if (
+        getattr(model, "kind", None) == "separable_softmax"
+        and model.gate_kernel == "gaussian"
+    ):
         hot = FrozenSoftmax(model)
         out["packed_bytes"] = sum(t.nbytes for t in hot.state_dict().values())
     if getattr(model, "kind", None) == "linear":
@@ -235,11 +252,17 @@ def evaluate(path: Path, split="test", device="cpu"):
         half = (gt.extents / 2).astype("f")
         lower = box_distance(x, half)
         volume_lower = box_distance(a["volume"], half)
-        bounded = query_metrics(np.maximum(pred, lower), y, np.maximum(volume_pred, volume_lower), truth)
-        bounded["max_label_violation"] = float(max(0, (lower - y).max(), (volume_lower - a["truth"].ravel()).max()))
+        bounded = query_metrics(
+            np.maximum(pred, lower), y, np.maximum(volume_pred, volume_lower), truth
+        )
+        bounded["max_label_violation"] = float(
+            max(0, (lower - y).max(), (volume_lower - a["truth"].ravel()).max())
+        )
         bounded["half_extent"] = half.tolist()
         t = perf_counter() - grid_s
-        bounded.update(score_grid(bound_grid(grid, half), gt, c, path.with_name("bounded.ply"), t))
+        bounded.update(
+            score_grid(bound_grid(grid, half), gt, c, path.with_name("bounded.ply"), t)
+        )
         out["bounded"] = bounded
     with torch.no_grad():
         probe = torch.tensor(x[:1], device=device)

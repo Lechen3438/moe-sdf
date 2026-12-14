@@ -57,8 +57,12 @@ def key_terms(model):
         # Integrate the product of two spatial Gaussians. Fold the center-only
         # query term and inverse sampling density into the cached key features.
         log_inverse_density = (centers.abs() - 0.9).clamp_min(0).sum(1) / 0.1
-        spatial = (model.p[:, None] - centers).square().sum(-1) + centers.square().sum(1)
-        logits = project(v, content) - spatial / model.ell.square() + log_inverse_density
+        spatial = (model.p[:, None] - centers).square().sum(-1) + centers.square().sum(
+            1
+        )
+        logits = (
+            project(v, content) - spatial / model.ell.square() + log_inverse_density
+        )
     elif model.ell is None:
         logits = project(v, model.omega)
     elif not getattr(model, "per_expert_gate", False):
@@ -80,13 +84,21 @@ def key_terms(model):
     return (logits - offset).exp(), offset
 
 
+def normalize_query(logits, training):
+    maximum = logits.amax(1, keepdim=True)
+    # In frozen derivative queries, center the backward pass too. This avoids
+    # propagating the common offset through large logits in finite precision.
+    # Retain the original stop-gradient convention for second-order training.
+    return (logits - (maximum.detach() if training else maximum)).exp()
+
+
 def query_terms(model, x, offset):
     v = model.query(x) / math.sqrt(model.tau)
     if getattr(model, "feature_type", "iid") == "landmark":
         # Terms shared by every column of a query cancel in the normalized ratio.
         v = torch.cat((v, 2 * x / model.ell.square()), 1)
         logits = v @ model.omega.T + offset
-        return (logits - logits.amax(1, keepdim=True).detach()).exp()
+        return normalize_query(logits, model.training)
     if model.ell is not None:
         if not getattr(model, "per_expert_gate", False):
             v = torch.cat((v, x / model.ell), 1)
@@ -95,7 +107,7 @@ def query_terms(model, x, offset):
             quad = x.square().sum(1, keepdim=True) / (math.sqrt(2.0) * ref)
             v = torch.cat((v, x / ref, quad), 1)
     logq = project(v, model.omega) + offset
-    return (logq - logq.amax(1, keepdim=True).detach()).exp()
+    return normalize_query(logq, model.training)
 
 
 def expert_values(model):
@@ -181,30 +193,37 @@ class FrozenField(nn.Module):
         return cached(self, x, (self.table, self.offset))
 
 
+def pack_softmax(source):
+    # Expand -||x-p||²/(2 ell²). A shared query norm cancels in softmax.
+    features = [source.keys / source.tau]
+    bias = None
+    if source.ell is not None:
+        inv = source.ell.reshape(-1, 1).square().reciprocal()
+        features.append(source.p * inv)
+        bias = -0.5 * (source.p.square() * inv).sum(1)
+        if source.per_expert_gate:
+            features.append(-0.5 * inv)
+    return torch.cat(features, 1), bias, expert_values(source)
+
+
 class FrozenSoftmax(nn.Module):
     """Pack a separable exact reference into two matrix products. State grows with K."""
 
     def __init__(self, source):
         super().__init__()
         if source.kind != "separable_softmax" or source.gate_kernel != "gaussian":
-            raise ValueError("Expected a separable softmax model with Gaussian or no gating")
+            raise ValueError(
+                "Expected a separable softmax model with Gaussian or no gating"
+            )
         self.query = copy.deepcopy(source.query)
         self.basis = copy.deepcopy(source.basis)
         self.chunk = source.chunk
         self.adaptive = source.per_expert_gate
         self.spatial = source.ell is not None
-        # Expand -||x-p||²/(2 ell²). A shared query norm cancels in softmax.
-        features = [source.keys / source.tau]
-        bias = None
-        if self.spatial:
-            inv = source.ell.reshape(-1, 1).square().reciprocal()
-            features.append(source.p * inv)
-            bias = -0.5 * (source.p.square() * inv).sum(1)
-            if self.adaptive:
-                features.append(-0.5 * inv)
-        self.register_buffer("keys", torch.cat(features, 1).detach())
+        keys, bias, values = pack_softmax(source)
+        self.register_buffer("keys", keys.detach())
         self.register_buffer("bias", bias.detach() if bias is not None else None)
-        self.register_buffer("values", expert_values(source).detach())
+        self.register_buffer("values", values.detach())
         self.requires_grad_(False).eval()
 
     def _block(self, x):

@@ -1,4 +1,4 @@
-"""Fetch the original subset or the design-disjoint confirmation cohort."""
+"""Fetch one of the fixed Thingi10K cohorts, verifying all recorded hashes."""
 
 import argparse
 import csv
@@ -87,28 +87,35 @@ def download(root, filename, expected=None):
     return sha
 
 
-def confirmation(root, rows, clean):
+def confirmation(root, rows, clean, *, replication=False):
     import numpy as np
 
     from moe_sdf.data import Thingi10KAdapter, normalize
 
     source = csv.DictReader(io.StringIO(fetch("metadata/input_summary.csv").decode()))
     design = {row["ID"]: row["Thing ID"] for row in source}
-    previous = json.loads(Path("manifests/thingi10k.json").read_text())["shapes"]
-    prior_ids = {row["id"]: design[row["id"]] for row in previous}
-    used = set(prior_ids.values())
+    previous = ["thingi10k"]
+    if replication:
+        previous.append("thingi10k_confirm")
+    per_band = 4 if replication else 10
+    salt = "replication-v1/" if replication else "confirm-v1/"
+    prior_ids = {}
     signatures = []
 
     def signature(path):
         mesh, _, _ = normalize(Thingi10KAdapter.load(path))
         return np.r_[np.sort(mesh.extents), mesh.area, mesh.volume]
 
-    for item in previous:
-        signatures.append(signature(Path("data/thingi10k") / item["path"]))
+    for dataset in previous:
+        manifest = json.loads(Path(f"manifests/{dataset}.json").read_text())
+        for item in manifest["shapes"]:
+            prior_ids[item["id"]] = design[item["id"]]
+            signatures.append(signature(Path("data") / dataset / item["path"]))
+    used = set(prior_ids.values())
     items, excluded = [], []
     for lo, hi in BANDS:
         band = [row for row in clean if lo <= int(row["num_faces"]) < hi]
-        band.sort(key=lambda r: hashlib.sha256(("confirm-v1/" + r["file_id"]).encode()).digest())
+        band.sort(key=lambda r: hashlib.sha256((salt + r["file_id"]).encode()).digest())
         count = 0
         for row in band:
             sid = row["file_id"]
@@ -123,28 +130,52 @@ def confirmation(root, rows, clean):
             except ValueError as exc:
                 excluded.append(dict(id=sid, reason=str(exc)))
                 continue
-            if any(np.allclose(sig, other, atol=1e-5, rtol=1e-5) for other in signatures):
+            if any(
+                np.allclose(sig, other, atol=1e-5, rtol=1e-5) for other in signatures
+            ):
                 excluded.append(dict(id=sid, reason="matching geometry summary"))
                 continue
             used.add(thing)
             signatures.append(sig)
-            items.append(dict(id=sid, thing_id=thing, path=filename,
-                              category=f"{lo}-{hi - 1}", faces=int(row["num_faces"]),
-                              role="main", source_sha256=sha))
+            items.append(
+                dict(
+                    id=sid,
+                    thing_id=thing,
+                    path=filename,
+                    category=f"{lo}-{hi - 1}",
+                    faces=int(row["num_faces"]),
+                    role="main",
+                    source_sha256=sha,
+                )
+            )
             count += 1
-            if count == 10:
+            if count == per_band:
                 break
-        if count < 10:
+        if count < per_band:
             raise ValueError(f"Only {count} eligible designs in band {lo}-{hi - 1}")
-    return dict(version=REV, screened=len(rows), eligible=len(clean),
-                previous_designs=prior_ids, exclusions=excluded, shapes=items)
+    return dict(
+        version=REV,
+        screened=len(rows),
+        eligible=len(clean),
+        previous_designs=prior_ids,
+        exclusions=excluded,
+        shapes=items,
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--confirm", action="store_true", help="Fetch 50 distinct additional designs")
+    cohort = parser.add_mutually_exclusive_group()
+    cohort.add_argument(
+        "--confirm", action="store_true", help="Fetch 50 distinct additional designs"
+    )
+    cohort.add_argument(
+        "--replication", action="store_true", help="Fetch 20 new replication designs"
+    )
     args = parser.parse_args()
     name = "thingi10k_confirm" if args.confirm else "thingi10k"
+    if args.replication:
+        name = "thingi10k_replication"
     root = Path("data") / name
     root.mkdir(parents=True, exist_ok=True)
     path = Path("manifests") / (name + ".json")
@@ -154,7 +185,11 @@ def main():
             raise ValueError("Manifest revision differs from download revision")
     else:
         rows, clean = eligible()
-        manifest = confirmation(root, rows, clean) if args.confirm else original(rows, clean)
+        manifest = (
+            confirmation(root, rows, clean, replication=args.replication)
+            if args.confirm or args.replication
+            else original(rows, clean)
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(manifest, indent=2) + "\n")
     for item in manifest["shapes"]:

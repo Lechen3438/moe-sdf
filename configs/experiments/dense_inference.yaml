@@ -1,0 +1,4 @@
+extends: inference
+warmup: 2
+repeats: 5
+batches: [65536]

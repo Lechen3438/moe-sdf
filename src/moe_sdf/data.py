@@ -42,7 +42,9 @@ ADAPTERS = {
     "shapenet": ShapeNetAdapter,
     "thingi10k": Thingi10KAdapter,
     "thingi10k_confirm": Thingi10KAdapter,
+    "thingi10k_replication": Thingi10KAdapter,
 }
+AUDITED_DATASETS = frozenset({"thingi10k_confirm", "thingi10k_replication"})
 
 
 def normalize(mesh: trimesh.Trimesh, strict: bool = True):
@@ -157,7 +159,11 @@ def audit_signs(mesh, queries, signed):
     old = signed[check, 0]
     resolved = np.where(exact > 0.5, -np.abs(old), np.abs(old))
     signed[check, 0] = resolved
-    return dict(checked=len(x), disputed=int(check.sum()), corrected=int((old != resolved).sum()))
+    return dict(
+        checked=len(x),
+        disputed=int(check.sum()),
+        corrected=int((old != resolved).sum()),
+    )
 
 
 def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True):
@@ -207,14 +213,15 @@ def prepare_one(dataset, item, root, config, manifest_hash, strict: bool = True)
     y = oracle(mesh, x, sid)
     truth = oracle(mesh, volume, sid)
     sign_audit = None
-    if dataset == "thingi10k_confirm":
+    if dataset in AUDITED_DATASETS:
         sign_audit = {
             "supervision": audit_signs(mesh, x, y),
             "occupancy": audit_signs(mesh, volume, truth),
         }
     path = Path("data/processed") / dataset / f"{sid}.npz"
     path.parent.mkdir(parents=True, exist_ok=True)
-    meta = dict(item,
+    meta = dict(
+        item,
         sha256=sha,
         manifest=manifest_hash,
         center=center.tolist(),

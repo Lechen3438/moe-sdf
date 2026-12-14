@@ -15,8 +15,10 @@ from moe_sdf.data import audit_signs
 from moe_sdf.evaluation import (
     bound_grid,
     box_distance,
+    grid_radius,
     mesh_from_grid,
     query_metrics,
+    sample_grid,
     score_grid,
 )
 from moe_sdf.matrix import jobs, run
@@ -70,6 +72,38 @@ def test_logged_settings_and_seed_match():
     assert nparam["L3"] == nparam["S1"]
 
 
+def test_followup_only_changes_the_target_factor():
+    cfg = config("configs/experiments/controls.yaml")
+    assert len(list(jobs(cfg))) == 450
+    torch.manual_seed(12)
+    p = torch.randn(cfg["k"], 3) / 3
+    n = torch.nn.functional.normalize(p)
+    x = torch.randn(9, 3)
+    fields = {}
+    for name in ("S1", "S2", "S3", "SFix", "SNoPlane"):
+        torch.manual_seed(42)
+        c = model_config(dict(cfg, model=name))
+        assert model_config(c) == c
+        fields[name] = make(c, p, n)
+    a, b, fresh = (fields[m] for m in ("S1", "S2", "S3"))
+    assert fresh.ell.shape == b.ell.shape == (cfg["k"],)
+    torch.testing.assert_close(fresh.ell, a.ell.expand_as(fresh.ell))
+    assert not torch.allclose(b.ell, fresh.ell)
+    for key, param in b.named_parameters():
+        if key != "rho":
+            torch.testing.assert_close(param, fresh.get_parameter(key))
+    assert model_config(dict(cfg, model="S3"))["gate_lr_scale"] == 5.0
+    assert fresh.rho.requires_grad and not fields["SFix"].rho.requires_grad
+    out, extra = a(x, return_aux=True)
+    torch.testing.assert_close(fields["SFix"](x), out)
+    torch.testing.assert_close(fresh(x), out)
+    planes = ((x[:, None] - p) * n).sum(-1)
+    diff = (extra["weights"] * planes).sum(-1, keepdim=True)
+    torch.testing.assert_close(out - fields["SNoPlane"](x), diff)
+    fresh(x).sum().backward()
+    assert torch.isfinite(fresh.rho.grad).all() and fresh.rho.grad.std() > 0
+
+
 def test_disputed_sign_uses_full_winding():
     pytest.importorskip("igl")
     mesh = trimesh.creation.box([1.0, 1.0, 1.0])
@@ -120,6 +154,32 @@ def test_missing_crossing_recorded(tmp_path):
     row = score_grid(np.ones((5, 5, 5)), None, {}, out, 0.0)
     assert "zero crossing" in row["mesh_failure"]
     assert not out.exists()
+
+
+def test_thin_solid_recovered_on_padded_grid():
+    # The closest full-domain plane to z=0 is at |z|=1/63.
+    half = np.array([0.8, 0.37, 0.01])
+    radius = grid_radius(half)
+
+    class NegativeField(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.bias = torch.nn.Parameter(torch.tensor([-1.0]))
+
+        def forward(self, x):
+            return self.bias.expand(len(x), 1)
+
+    model = NegativeField()
+    cube = sample_grid(model, 64, 4096)
+    with pytest.raises(ValueError, match="zero crossing"):
+        mesh_from_grid(bound_grid(cube, half))
+    local = sample_grid(model, 64, 4096, radius)
+    mesh = mesh_from_grid(bound_grid(local, half, radius), radius)
+    assert mesh.is_volume
+    np.testing.assert_allclose(mesh.extents, 2 * half, atol=2.0e-6)
+    for invalid in ([0.2, 0.3, 0], [0.1, 0.1], [0.9, 0.4, 1.5]):
+        with pytest.raises(ValueError):
+            grid_radius(invalid)
 
 
 def test_dry_run_preserves_public_artifacts(tmp_path, monkeypatch):

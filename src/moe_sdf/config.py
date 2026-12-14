@@ -10,9 +10,17 @@ def config(path):
     overrides = yaml.safe_load(Path(path).read_text())
     if "extends" in overrides:
         c = config(Path(path).with_name(overrides.pop("extends") + ".yaml"))
-    if overrides.keys() - c.keys():
-        raise ValueError(f"Unknown options: {overrides.keys() - c.keys()}")
+    unknown = overrides.keys() - c.keys() - {"lr_schedule"}
+    if unknown:
+        raise ValueError(f"Unknown options: {unknown}")
     c.update(overrides)
+    policy = c.get("lr_schedule", "steps")
+    if policy not in ("elapsed", "steps"):
+        raise ValueError("Select steps or elapsed for lr_schedule")
+    if c["seconds"] is not None and c["seconds"] <= 0:
+        raise ValueError("The elapsed-time budget must be positive")
+    if policy == "elapsed" and c["seconds"] is None:
+        raise ValueError("An elapsed schedule requires seconds")
     for key in (
         "k",
         "rank",
